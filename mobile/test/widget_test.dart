@@ -1,0 +1,592 @@
+// Widget tests for the DriverOS driver app (SKILL.md section 11).
+//
+// Covers: model parsing, primary screens in loading/ready/empty/error
+// states, and the shared StateView. All fixtures are synthetic.
+
+import 'dart:convert';
+
+import 'package:driveros_app/api_client.dart';
+import 'package:driveros_app/app_router.dart';
+import 'package:driveros_app/app_scope.dart';
+import 'package:driveros_app/auth_controller.dart';
+import 'package:driveros_app/models.dart';
+import 'package:driveros_app/screens.dart';
+import 'package:driveros_app/ui_state.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+http.Response _json(Object body, {int status = 200}) => http.Response(
+      jsonEncode(body),
+      status,
+      headers: {'content-type': 'application/json'},
+    );
+
+// --- Model parsing tests -----------------------------------------------------
+
+void main() {
+  group('Model parsing', () {
+    test('ActivitySummary parses nulls as missing, not zero', () {
+      final summary = ActivitySummary.fromJson({
+        'period_start': '2026-11-01',
+        'period_end': '2026-11-28',
+        'completed_trips': 12,
+        'active_days': 8,
+        'last_trip_date': null,
+        'days_since_last_trip': null,
+        'online_minutes': null,
+        'has_missing_components': true,
+      });
+      expect(summary.completedTrips, 12);
+      expect(summary.lastTripDate, isNull);
+      expect(summary.daysSinceLastTrip, isNull);
+      expect(summary.hasMissingComponents, isTrue);
+    });
+
+    test('EarningsSummary keeps unavailable components distinct from zero', () {
+      final summary = EarningsSummary.fromJson({
+        'period_start': '2026-11-01',
+        'period_end': '2026-11-28',
+        'currency': 'IRR',
+        'gross_fares': '1000.00',
+        'commissions': null,
+        'estimated_driver_net': null,
+        'is_estimated': true,
+        'has_missing_components': true,
+      });
+      expect(summary.grossFares, '1000.00');
+      expect(summary.commissions, isNull);
+      expect(summary.estimatedDriverNet, isNull);
+      expect(summary.isEstimated, isTrue);
+    });
+
+    test('DriverOffer parses nested incentive', () {
+      final offer = DriverOffer.fromJson({
+        'id': 7,
+        'status': 'viewed',
+        'assigned_at': '2026-11-20T10:00:00Z',
+        'incentive': {
+          'code': 'WEEKLY-10',
+          'title': 'Synthetic weekly offer',
+          'description': 'Test fixture',
+          'target_metric': 'completed_trips',
+          'target_value': '10',
+          'measurement_window_days': 7,
+          'deadline_at': '2026-12-01T00:00:00Z',
+          'currency': 'IRR',
+          'status': 'live',
+        },
+      });
+      expect(offer.id, 7);
+      expect(offer.incentive.code, 'WEEKLY-10');
+      expect(offer.status, 'viewed');
+    });
+  });
+
+  group('ApiClient error mapping', () {
+    test('maps 401 to unauthorized', () async {
+      final client = ApiClient(
+        httpClient: MockClient((_) async => _json({'detail': 'no'}, status: 401)),
+      );
+      await expectLater(
+        client.fetchProfile(),
+        throwsA(isA<ApiException>()
+            .having((e) => e.kind, 'kind', ApiErrorKind.unauthorized)),
+      );
+    });
+
+    test('maps 5xx to server', () async {
+      final client = ApiClient(
+        httpClient: MockClient((_) async => _json({}, status: 503)),
+      );
+      await expectLater(
+        client.fetchProfile(),
+        throwsA(isA<ApiException>()
+            .having((e) => e.kind, 'kind', ApiErrorKind.server)),
+      );
+    });
+
+    test('maps 429 to rateLimited', () async {
+      final client = ApiClient(
+        httpClient: MockClient((_) async => _json({}, status: 429)),
+      );
+      await expectLater(
+        client.fetchProfile(),
+        throwsA(isA<ApiException>()
+            .having((e) => e.kind, 'kind', ApiErrorKind.rateLimited)),
+      );
+    });
+
+    test('surfaces the backend detail for a 403 instead of a generic message',
+        () async {
+      // The reported symptom was a bare "Forbidden" from the login
+      // endpoint; the app must show the actionable reason.
+      final client = ApiClient(
+        httpClient: MockClient((_) async => _json({
+          'detail': 'This account is not linked to a driver profile. '
+              'Contact support to link your driver account.',
+          'code': 'not_a_driver',
+        }, status: 403)),
+      );
+      await expectLater(
+        client.fetchProfile(),
+        throwsA(isA<ApiException>()
+            .having((e) => e.kind, 'kind', ApiErrorKind.forbidden)
+            .having((e) => e.code, 'code', 'not_a_driver')
+            .having((e) => e.message, 'message',
+                contains('not linked to a driver profile'))),
+      );
+    });
+
+    test('falls back to a generic message when the body is not JSON', () async {
+      final client = ApiClient(
+        httpClient: MockClient((_) async => http.Response(
+              '<html><body>Bad Gateway</body></html>',
+              502,
+            )),
+      );
+      await expectLater(
+        client.fetchProfile(),
+        throwsA(isA<ApiException>()
+            .having((e) => e.kind, 'kind', ApiErrorKind.server)
+            .having((e) => e.message, 'message', isNot(contains('<html>')))),
+      );
+    });
+  });
+
+  group('AuthController', () {
+    test('login stores token and marks session authenticated', () async {
+      final store = InMemoryTokenStore();
+      final client = ApiClient(
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/auth/login/')) {
+            return _json({
+              'token': 'synthetic-token',
+              'driver': {'driver_ref': 'DRV-1', 'city': 'Tehran'},
+            });
+          }
+          return _json({});
+        }),
+        tokenStore: store,
+      );
+      final auth = AuthController(api: client, tokenStore: store);
+
+      await auth.login('driver1', 'password');
+
+      expect(auth.status, AuthStatus.authenticated);
+      expect(auth.driverRef, 'DRV-1');
+      expect(await store.read(), 'synthetic-token');
+    });
+
+    test('superapp handoff exchange stores token', () async {
+      final store = InMemoryTokenStore();
+      final client = ApiClient(
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/auth/superapp/exchange/')) {
+            return _json({
+              'token': 'handoff-token',
+              'driver': {'driver_ref': 'DRV-2'},
+            });
+          }
+          return _json({}, status: 400);
+        }),
+        tokenStore: store,
+      );
+      final auth = AuthController(api: client, tokenStore: store);
+
+      final ok = await auth.exchangeHandoffToken('synthetic-handoff');
+
+      expect(ok, isTrue);
+      expect(auth.status, AuthStatus.authenticated);
+      expect(await store.read(), 'handoff-token');
+    });
+
+    test('invalid handoff token leaves session unauthenticated', () async {
+      final store = InMemoryTokenStore();
+      final client = ApiClient(
+        httpClient: MockClient((_) async => _json({'detail': 'invalid'}, status: 400)),
+        tokenStore: store,
+      );
+      final auth = AuthController(api: client, tokenStore: store);
+
+      final ok = await auth.exchangeHandoffToken('expired');
+
+      expect(ok, isFalse);
+      expect(auth.status, AuthStatus.unknown);
+      expect(await store.read(), isNull);
+    });
+
+    test('logout clears stored token', () async {
+      final store = InMemoryTokenStore();
+      await store.write('token');
+      final client = ApiClient(tokenStore: store);
+      final auth = AuthController(api: client, tokenStore: store);
+      await auth.restore();
+      expect(auth.status, AuthStatus.authenticated);
+
+      await auth.logout();
+
+      expect(auth.status, AuthStatus.unauthenticated);
+      expect(await store.read(), isNull);
+    });
+
+    test('401 callback clears session', () async {
+      final store = InMemoryTokenStore();
+      await store.write('stale-token');
+      final client = ApiClient(
+        httpClient: MockClient((_) async => _json({'detail': 'no'}, status: 401)),
+        tokenStore: store,
+      );
+      final auth = AuthController(api: client, tokenStore: store);
+      client.onUnauthorized = () => auth.handleUnauthorized();
+      await auth.restore();
+
+      await expectLater(client.fetchProfile(), throwsA(isA<ApiException>()));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(auth.status, AuthStatus.unauthenticated);
+      expect(await store.read(), isNull);
+    });
+  });
+
+  group('LoginScreen', () {
+    testWidgets('shows the backend reason when the account is not a driver',
+        (tester) async {
+      final client = ApiClient(
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/auth/login/')) {
+            return _json({
+              'detail': 'This account is not linked to a driver profile. '
+                  'Contact support to link your driver account.',
+              'code': 'not_a_driver',
+            }, status: 403);
+          }
+          return _json({});
+        }),
+      );
+      final auth = AuthController(api: client, tokenStore: InMemoryTokenStore());
+      await tester.pumpWidget(DriverOsScope(
+        api: client,
+        auth: auth,
+        child: const MaterialApp(home: LoginScreen()),
+      ));
+
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Username'), 'someone');
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Password'), 'secret');
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('not linked to a driver profile'),
+        findsOneWidget,
+      );
+      expect(auth.status, AuthStatus.unknown); // no session was established
+    });
+
+    testWidgets('shows invalid credentials for a rejected sign-in',
+        (tester) async {
+      final client = ApiClient(
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/auth/login/')) {
+            return _json({
+              'detail': 'Invalid credentials.',
+              'code': 'invalid_credentials',
+            }, status: 400);
+          }
+          return _json({});
+        }),
+      );
+      final auth = AuthController(api: client, tokenStore: InMemoryTokenStore());
+      await tester.pumpWidget(DriverOsScope(
+        api: client,
+        auth: auth,
+        child: const MaterialApp(home: LoginScreen()),
+      ));
+
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Username'), 'someone');
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Password'), 'wrong');
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Invalid credentials.'), findsOneWidget);
+    });
+  });
+
+  group('StateView', () {
+    testWidgets('shows loading, empty, and error states', (tester) async {
+      await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(body: StateView(state: LoadState.loading)),
+      ));
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+      await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(body: StateView(state: LoadState.empty, emptyLabel: 'Empty here'))),
+      );
+      expect(find.text('Empty here'), findsOneWidget);
+
+      var retried = false;
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: StateView(
+            state: LoadState.error,
+            errorLabel: 'Failed',
+            onRetry: () => retried = true,
+          ),
+        ),
+      ));
+      expect(find.text('Failed'), findsOneWidget);
+      await tester.tap(find.text('Try again'));
+      expect(retried, isTrue);
+    });
+  });
+
+  group('EarningsScreen', () {
+    testWidgets('renders summary with unavailable components', (tester) async {
+      final client = ApiClient(
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/earnings/summary/')) {
+            return _json({
+              'period_start': '2026-11-01',
+              'period_end': '2026-11-28',
+              'currency': 'IRR',
+              'gross_fares': '5000.00',
+              'commissions': '500.00',
+              'other_deductions': '0.00',
+              'bonuses': '100.00',
+              'fuel_cost': null,
+              'maintenance_cost': null,
+              'estimated_driver_net': null,
+              'is_estimated': true,
+              'has_missing_components': true,
+            });
+          }
+          return _json({});
+        }),
+      );
+      await tester.pumpWidget(MaterialApp(home: EarningsScreen(api: client)));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Estimated net earnings'), findsOneWidget);
+      expect(find.text('Not available'), findsWidgets);
+      expect(find.text('Not reported'), findsWidgets);
+      expect(find.byType(StaleDataBanner), findsOneWidget);
+    });
+
+    testWidgets('shows error state with retry on failure', (tester) async {
+      final client = ApiClient(
+        httpClient: MockClient((_) async => throw const SocketExceptionStub()),
+      );
+      await tester.pumpWidget(MaterialApp(home: EarningsScreen(api: client)));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Try again'), findsOneWidget);
+    });
+  });
+
+  group('IncentivesScreen', () {
+    testWidgets('shows empty state when no offers', (tester) async {
+      final client = ApiClient(
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/incentives/offers/')) {
+            return _json([]);
+          }
+          return _json({});
+        }),
+      );
+      await tester.pumpWidget(MaterialApp(home: IncentivesScreen(api: client)));
+      await tester.pumpAndSettle();
+
+      expect(find.text('No offers right now. New offers will appear here.'),
+          findsOneWidget);
+    });
+
+    testWidgets('renders offer cards with lifecycle text', (tester) async {
+      final client = ApiClient(
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/incentives/offers/')) {
+            return _json([
+              {
+                'id': 1,
+                'status': 'completed',
+                'assigned_at': '2026-11-20T10:00:00Z',
+                'incentive': {
+                  'code': 'WEEKLY-10',
+                  'title': 'Synthetic weekly offer',
+                  'description': 'Complete 10 trips',
+                  'target_metric': 'completed_trips',
+                  'target_value': '10',
+                  'measurement_window_days': 7,
+                  'deadline_at': '2026-12-01T00:00:00Z',
+                  'currency': 'IRR',
+                  'status': 'live',
+                },
+              }
+            ]);
+          }
+          return _json({});
+        }),
+      );
+      await tester.pumpWidget(MaterialApp(home: IncentivesScreen(api: client)));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Synthetic weekly offer'), findsOneWidget);
+      expect(find.text('Target completed! Payout is being processed.'),
+          findsOneWidget);
+      expect(find.text('completed'), findsOneWidget); // status chip
+    });
+  });
+
+  group('GrowthScreen', () {
+    testWidgets('renders recommendations with dismiss control', (tester) async {
+      var feedbackCalls = 0;
+      final client = ApiClient(
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/recommendations/')) {
+            return _json([
+              {
+                'id': 3,
+                'recommendation_type': 'daily_action',
+                'action': 'Synthetic suggested action',
+                'expected_benefit': 'May help you plan the day',
+                'status': 'delivered',
+                'created_at': '2026-11-27T09:00:00Z',
+              }
+            ]);
+          }
+          if (request.url.path.contains('/feedback/')) {
+            feedbackCalls++;
+            return _json({'detail': 'ok'});
+          }
+          return _json({});
+        }),
+      );
+      await tester.pumpWidget(MaterialApp(home: GrowthScreen(api: client)));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Synthetic suggested action'), findsOneWidget);
+      expect(find.text('Not for me'), findsOneWidget);
+
+      await tester.tap(find.text('Not for me'));
+      await tester.pumpAndSettle();
+      expect(feedbackCalls, 1);
+    });
+  });
+
+  group('Router auth guard and deep links', () {
+    Future<AuthController> pumpApp(WidgetTester tester,
+        {required MockClient httpClient, TokenStore? tokenStore}) async {
+      final client = ApiClient(httpClient: httpClient, tokenStore: tokenStore);
+      final auth = AuthController(api: client, tokenStore: tokenStore);
+      await auth.restore();
+      await tester.pumpWidget(DriverOsScope(
+        api: client,
+        auth: auth,
+        child: MaterialApp.router(routerConfig: buildRouter(auth)),
+      ));
+      await tester.pumpAndSettle();
+      return auth;
+    }
+
+    testWidgets('unauthenticated driver is redirected to login',
+        (tester) async {
+      await pumpApp(tester, httpClient: MockClient((_) async => _json({})));
+      expect(find.text('Sign in to your driver account'), findsOneWidget);
+    });
+
+    testWidgets('authenticated driver reaches the home shell',
+        (tester) async {
+      final store = InMemoryTokenStore();
+      await store.write('synthetic-token');
+      await pumpApp(
+        tester,
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/drivers/me/')) {
+            return _json({
+              'driver_ref': 'DRV-1',
+              'city': 'Tehran',
+              'account_status': 'active',
+              'activity_status': 'active',
+              'preferred_locale': 'en',
+              'time_zone': 'UTC',
+            });
+          }
+          if (request.url.path.endsWith('/activity/summary/')) {
+            return _json({
+              'period_start': '2026-11-01',
+              'period_end': '2026-11-28',
+              'completed_trips': 5,
+              'active_days': 4,
+              'has_missing_components': false,
+            });
+          }
+          if (request.url.path.endsWith('/segments/churn_status/')) {
+            return _json({'state': 'healthy', 'threshold_days': 14});
+          }
+          if (request.url.path.endsWith('/recommendations/')) {
+            return _json([]);
+          }
+          return _json({});
+        }),
+        tokenStore: store,
+      );
+      expect(find.text('DriverOS'), findsOneWidget);
+    });
+
+    testWidgets('driveros://superapp deep link opens the handoff screen',
+        (tester) async {
+      final client = ApiClient(
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/auth/superapp/exchange/')) {
+            return _json({
+              'token': 'exchanged-token',
+              'driver': {'driver_ref': 'DRV-9'},
+            });
+          }
+          return _json({});
+        }),
+      );
+      final auth = AuthController(api: client);
+      await auth.restore();
+      await tester.pumpWidget(DriverOsScope(
+        api: client,
+        auth: auth,
+        child: MaterialApp.router(routerConfig: buildRouter(auth)),
+      ));
+      // Simulate the platform delivering the superapp deep link.
+      final router = buildRouter(auth);
+      final location = deepLinkLocation(
+          Uri.parse('driveros://superapp?token=synthetic-handoff'));
+      expect(location, '/superapp?token=synthetic-handoff');
+      router.go(location!);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Signing you in from the superapp…'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(auth.status, AuthStatus.authenticated);
+    });
+
+    test('deepLinkLocation maps known hosts and preserves the query', () {
+      expect(
+        deepLinkLocation(Uri.parse('driveros://superapp?token=abc')),
+        '/superapp?token=abc',
+      );
+      expect(deepLinkLocation(Uri.parse('driveros://offers')), '/offers');
+      expect(deepLinkLocation(Uri.parse('driveros://unknown')), isNull);
+      // Path-based links are left untouched.
+      expect(
+        deepLinkLocation(Uri.parse('https://driveros.snapp.site/offers')),
+        isNull,
+      );
+    });
+  });
+}
+
+/// A stub exception that mimics a network failure for MockClient.
+class SocketExceptionStub implements Exception {
+  const SocketExceptionStub();
+}

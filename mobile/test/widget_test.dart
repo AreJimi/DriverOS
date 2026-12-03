@@ -179,6 +179,65 @@ void main() {
       expect(await store.read(), 'synthetic-token');
     });
 
+    test('sends the signed-in token on subsequent API calls', () async {
+      // Regression: main() used to give ApiClient and AuthController
+      // separate token stores, so no Authorization header was ever sent
+      // and every screen failed with 403 "Authentication credentials
+      // were not provided." Both must share one store.
+      final store = InMemoryTokenStore();
+      String? authorizationHeader;
+      final client = ApiClient(
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/auth/login/')) {
+            return _json({
+              'token': 'synthetic-token',
+              'driver': {'driver_ref': 'DRV-1', 'city': 'Tehran'},
+            });
+          }
+          authorizationHeader = request.headers['Authorization'];
+          return _json({
+            'driver_ref': 'DRV-1',
+            'city': 'Tehran',
+            'account_status': 'active',
+          });
+        }),
+        tokenStore: store,
+      );
+      final auth = AuthController(api: client, tokenStore: store);
+
+      await auth.login('driver1', 'password');
+      await client.fetchProfile();
+
+      expect(authorizationHeader, 'Token synthetic-token');
+    });
+
+    test('rejects a staff sign-in without establishing a session', () async {
+      final store = InMemoryTokenStore();
+      final client = ApiClient(
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/auth/login/')) {
+            return _json({
+              'token': 'staff-token',
+              'role': 'staff',
+              'user': {'username': 'ops'},
+            });
+          }
+          return _json({});
+        }),
+        tokenStore: store,
+      );
+      final auth = AuthController(api: client, tokenStore: store);
+
+      await expectLater(
+        auth.login('ops', 'password'),
+        throwsA(isA<ApiException>()
+            .having((e) => e.code, 'code', ApiErrorCode.staffAccount)
+            .having((e) => e.message, 'message', contains('staff account'))),
+      );
+      expect(auth.status, AuthStatus.unauthenticated);
+      expect(await store.read(), isNull);
+    });
+
     test('superapp handoff exchange stores token', () async {
       final store = InMemoryTokenStore();
       final client = ApiClient(
@@ -480,6 +539,10 @@ void main() {
   group('Router auth guard and deep links', () {
     Future<AuthController> pumpApp(WidgetTester tester,
         {required MockClient httpClient, TokenStore? tokenStore}) async {
+      // Tests must never touch real secure storage: an unset store falls
+      // back to the shared in-memory store for BOTH client and controller
+      // (the same contract main() wires up in production).
+      tokenStore ??= InMemoryTokenStore();
       final client = ApiClient(httpClient: httpClient, tokenStore: tokenStore);
       final auth = AuthController(api: client, tokenStore: tokenStore);
       await auth.restore();
@@ -542,6 +605,10 @@ void main() {
       final client = ApiClient(
         httpClient: MockClient((request) async {
           if (request.url.path.endsWith('/auth/superapp/exchange/')) {
+            // Small fake delay so the transient "Signing you in…"
+            // state is observable — with an instant response the app
+            // navigates home within the same pump cycle.
+            await Future<void>.delayed(const Duration(milliseconds: 50));
             return _json({
               'token': 'exchanged-token',
               'driver': {'driver_ref': 'DRV-9'},
@@ -550,24 +617,35 @@ void main() {
           return _json({});
         }),
       );
-      final auth = AuthController(api: client);
+      final store = InMemoryTokenStore();
+      final auth = AuthController(api: client, tokenStore: store);
       await auth.restore();
+      // Build ONE router and use it for both the widget tree and the
+      // simulated deep link — go() on a detached second instance would
+      // never move the on-screen router.
+      final router = buildRouter(auth);
       await tester.pumpWidget(DriverOsScope(
         api: client,
         auth: auth,
-        child: MaterialApp.router(routerConfig: buildRouter(auth)),
+        child: MaterialApp.router(routerConfig: router),
       ));
       // Simulate the platform delivering the superapp deep link.
-      final router = buildRouter(auth);
       final location = deepLinkLocation(
           Uri.parse('driveros://superapp?token=synthetic-handoff'));
       expect(location, '/superapp?token=synthetic-handoff');
       router.go(location!);
-      await tester.pumpAndSettle();
 
+      // Drive the exchange with explicit pumps: the handoff screen shows
+      // an indeterminate spinner while it exchanges, so pumpAndSettle
+      // (which waits for all animations to end) would time out.
+      await tester.pump(); // handoff screen mounts and starts exchanging
       expect(find.text('Signing you in from the superapp…'), findsOneWidget);
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 50)); // exchange completes
+      await tester.pump(); // rebuild after the redirect into the app
+
       expect(auth.status, AuthStatus.authenticated);
+      expect(await store.read(), 'exchanged-token');
+      expect(find.text('DriverOS'), findsOneWidget);
     });
 
     test('deepLinkLocation maps known hosts and preserves the query', () {

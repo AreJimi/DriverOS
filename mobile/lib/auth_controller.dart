@@ -94,15 +94,35 @@ class AuthController extends ChangeNotifier {
   /// Username/password login against POST /api/v1/auth/login/.
   ///
   /// The response carries the role: `driver` accounts get their own
-  /// profile, `staff` accounts must then name the driver they are
-  /// inspecting (see [setInspectedDriver]).
+  /// profile. A `staff` response is **rejected client-side** — the
+  /// backend requires staff requests to name the inspected driver
+  /// (`?driver_ref=...`) and this app has no UI to do that, so a staff
+  /// session would be a dead end of 403s.
   Future<void> login(String username, String password) async {
     final result = await api.postObject('/auth/login/', {
       'username': username,
       'password': password,
     });
+
+    final role =
+        result['role'] == 'staff' ? AccountRole.staff : AccountRole.driver;
+    if (role == AccountRole.staff) {
+      // Never establish a dead-end session; the login screen shows
+      // [message] instead. Any previously stored token is cleared so a
+      // stale session cannot linger.
+      await tokenStore.clear();
+      _status = AuthStatus.unauthenticated;
+      notifyListeners();
+      throw const ApiException(
+        ApiErrorKind.forbidden,
+        'This is a staff account. The DriverOS app is for drivers — '
+        'please sign in with your driver account.',
+        code: ApiErrorCode.staffAccount,
+      );
+    }
+
     await tokenStore.write(result['token'] as String);
-    _role = result['role'] == 'staff' ? AccountRole.staff : AccountRole.driver;
+    _role = role;
     final driver = result['driver'] as Map<String, dynamic>?;
     _driverRef = driver?['driver_ref'] as String?;
     _status = AuthStatus.authenticated;

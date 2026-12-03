@@ -881,6 +881,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
             : snapshot.hasError
                 ? LoadState.error
                 : LoadState.ready;
+        if (state == LoadState.error) {
+          // Escape hatch: the sign-out control normally lives on the
+          // profile card, which only renders on success. If the session
+          // cannot load anything (e.g. a staff token persisted by an
+          // older build), the driver still needs a way to sign out.
+          return Column(
+            children: [
+              Expanded(
+                child: StateView(
+                  state: state,
+                  errorLabel: messageForError(snapshot.error ??
+                      const ApiException(ApiErrorKind.unknown, '')),
+                  onRetry: () =>
+                      setState(() => _future = widget.api.fetchProfile()),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.logout_outlined),
+                    title: const Text('Sign out'),
+                    subtitle: const Text('Ends your session on this device.'),
+                    onTap: () => _confirmSignOut(context),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
         return StateView(
           state: state,
           errorLabel: messageForError(
@@ -890,6 +920,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
         );
       },
     );
+  }
+}
+
+/// Confirms, then performs sign-out. Shared by the profile card and the
+/// profile screen's error state.
+Future<void> _confirmSignOut(BuildContext context) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Sign out?'),
+      content:
+          const Text('You will need to sign in again to see your data.'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: const Text('Sign out'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed == true && context.mounted) {
+    await DriverOsScope.authOf(context).logout();
   }
 }
 
@@ -929,29 +985,7 @@ class _ProfileBody extends StatelessWidget {
             title: const Text('Sign out'),
             subtitle: const Text('Ends your session on this device.'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () async {
-              final confirmed = await showDialog<bool>(
-                context: context,
-                builder: (dialogContext) => AlertDialog(
-                  title: const Text('Sign out?'),
-                  content:
-                      const Text('You will need to sign in again to see your data.'),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(dialogContext, false),
-                      child: const Text('Cancel'),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(dialogContext, true),
-                      child: const Text('Sign out'),
-                    ),
-                  ],
-                ),
-              );
-              if (confirmed == true && context.mounted) {
-                await DriverOsScope.authOf(context).logout();
-              }
-            },
+            onTap: () => _confirmSignOut(context),
           ),
         ),
         const SizedBox(height: 12),

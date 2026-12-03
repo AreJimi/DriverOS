@@ -13,8 +13,15 @@ import 'auth_controller.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  final api = ApiClient();
-  final auth = AuthController(api: api);
+  // ONE shared token store: AuthController writes the login token here
+  // and ApiClient reads the Authorization header value from the very
+  // same store. Giving each its own store (e.g. ApiClient's default
+  // in-memory store) leaves every authenticated request without an
+  // Authorization header, and the backend answers 403 "Authentication
+  // credentials were not provided." on every screen.
+  final tokenStore = SecureTokenStore();
+  final api = ApiClient(tokenStore: tokenStore);
+  final auth = AuthController(api: api, tokenStore: tokenStore);
   api.onUnauthorized = () => auth.handleUnauthorized();
   auth.restore();
 

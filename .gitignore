@@ -38,3 +38,4 @@ node_modules/
 *.parquet
 *.sqlite
 *.db
+*.apk

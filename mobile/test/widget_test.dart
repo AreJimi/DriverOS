@@ -637,7 +637,10 @@ void main() {
 
       // Drive the exchange with explicit pumps: the handoff screen shows
       // an indeterminate spinner while it exchanges, so pumpAndSettle
-      // (which waits for all animations to end) would time out.
+      // (which waits for all animations to end) would time out. The
+      // navigation itself needs one pump to flush and one to build the
+      // handoff screen's frame.
+      await tester.pump(); // flush the router navigation microtask
       await tester.pump(); // handoff screen mounts and starts exchanging
       expect(find.text('Signing you in from the superapp…'), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 50)); // exchange completes

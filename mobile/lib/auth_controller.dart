@@ -76,6 +76,17 @@ class AuthController extends ChangeNotifier {
   bool get restoring => _restoring;
 
   /// Restore any persisted session at app start.
+  ///
+  /// The persisted token is **verified against the backend**, not
+  /// blindly trusted: a token saved by an older build (e.g. a staff
+  /// account that this app cannot use, or one the backend no longer
+  /// knows) would otherwise strand the driver on 403/401 error screens
+  /// with no way back to login. When the backend rejects the token the
+  /// session is cleared and the router lands on the login screen.
+  ///
+  /// A network/server failure keeps the restored session — the token may
+  /// still be perfectly valid and the driver may simply be offline; the
+  /// screens show their own retry states in that case.
   Future<void> restore() async {
     final token = await tokenStore.read();
     if (token == null || token.isEmpty) {
@@ -84,11 +95,25 @@ class AuthController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    // Optimistically treat the persisted token as valid; the first API
-    // call will surface a 401 and [handleUnauthorized] will clear it.
+    // Optimistically show the app while the token is verified; if the
+    // backend rejects it below, the state flips back to login.
     _status = AuthStatus.authenticated;
     _restoring = false;
     notifyListeners();
+    try {
+      await api.fetchProfile();
+    } on ApiException catch (e) {
+      if (e.kind == ApiErrorKind.unauthorized ||
+          e.kind == ApiErrorKind.forbidden) {
+        await tokenStore.clear();
+        _driverRef = null;
+        _status = AuthStatus.unauthenticated;
+        notifyListeners();
+      }
+      // 429/5xx: the token itself is fine; screens retry on their own.
+    } catch (_) {
+      // Network failure (socket/parse errors): keep the session.
+    }
   }
 
   /// Username/password login against POST /api/v1/auth/login/.

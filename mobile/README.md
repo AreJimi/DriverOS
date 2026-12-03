@@ -28,8 +28,9 @@ in — **and the account must not be staff** (see below).
 > `createsuperuser`) are *not* driver accounts: login returns
 > `role: 'staff'` with no driver payload, and every driver-facing
 > endpoint then demands `?driver_ref=...`, which this app does not
-> send — so all data screens fail. The mobile app is driver-only for
-> data; use a driver login.
+> send. The app therefore rejects a staff sign-in with an actionable
+> message instead of establishing a dead-end session — use a driver
+> login.
 
 > **Why Django's built-in `LoginView` returns 403 for this app:**
 > `django.contrib.auth.views.LoginView` is a *browser* form view — it

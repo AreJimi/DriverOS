@@ -239,11 +239,19 @@ class SuperappHandoffScreen extends StatefulWidget {
 class _SuperappHandoffScreenState extends State<SuperappHandoffScreen> {
   bool _working = true;
   String? _error;
+  bool _started = false;
 
   @override
-  void initState() {
-    super.initState();
-    _exchange();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // dependOnInheritedWidgetOfExactType is not allowed before initState
+    // completes — calling DriverOsScope.authOf(context) from initState
+    // throws and crashes the whole handoff flow. Resolve the scope here
+    // instead (same pattern as _DriverOsHomeShellState), exactly once.
+    if (!_started) {
+      _started = true;
+      _exchange();
+    }
   }
 
   Future<void> _exchange() async {

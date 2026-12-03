@@ -22,6 +22,7 @@ abstract final class Routes {
   static const login = '/login';
   static const home = '/';
   static const superappHandoff = '/superapp';
+  static const inspect = '/inspect';
   static const earnings = '/earnings';
   static const offers = '/offers';
   static const growth = '/growth';
@@ -87,6 +88,7 @@ GoRouter buildRouter(AuthController auth) {
 
       final loggingIn = state.matchedLocation == Routes.login;
       final handoff = state.matchedLocation == Routes.superappHandoff;
+      final inspecting = state.matchedLocation == Routes.inspect;
 
       switch (status) {
         case AuthStatus.unknown:
@@ -96,6 +98,12 @@ GoRouter buildRouter(AuthController auth) {
           // exchanges the superapp token to establish one.
           return loggingIn || handoff ? null : Routes.login;
         case AuthStatus.authenticated:
+          // A staff session must select the driver to inspect before
+          // any data screen: the backend requires `?driver_ref=...` on
+          // every staff read.
+          if (auth.isStaff && auth.driverRef == null) {
+            return inspecting ? null : Routes.inspect;
+          }
           if (loggingIn || handoff) return Routes.home;
           return null;
       }
@@ -112,6 +120,11 @@ GoRouter buildRouter(AuthController auth) {
         builder: (context, state) => SuperappHandoffScreen(
           handoffToken: state.uri.queryParameters['token'] ?? '',
         ),
+      ),
+      GoRoute(
+        path: Routes.inspect,
+        name: 'staff-driver-picker',
+        builder: (context, state) => const StaffDriverPickerScreen(),
       ),
       GoRoute(
         path: Routes.home,

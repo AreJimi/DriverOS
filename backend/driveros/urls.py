@@ -17,6 +17,7 @@ router.register(r'staff/incentives', views.StaffIncentiveViewSet, basename='staf
 
 urlpatterns = [
     path('v1/', include(router.urls)),
+    path('v1/staff/drivers/', views.StaffDriversView.as_view(), name='staff-drivers'),
     path('v1/auth/login/', auth_views.LoginView.as_view(), name='login'),
     path('v1/auth/superapp/handoff/', auth_views.SuperappHandoffView.as_view(), name='superapp-handoff'),
     path('v1/auth/superapp/exchange/', auth_views.SuperappExchangeView.as_view(), name='superapp-exchange'),

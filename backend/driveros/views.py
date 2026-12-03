@@ -17,6 +17,7 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
 
 from driveros.models import (
     AIRecommendation,
@@ -107,6 +108,32 @@ def _parse_period(request) -> tuple[dt.date, dt.date]:
     if start > end:
         start, end = end, start
     return start, end
+
+
+class StaffDriversView(APIView):
+    """Staff-only directory of drivers for the mobile inspection picker.
+
+    Staff reads on the driver-facing endpoints must name the driver with
+    ``?driver_ref=...`` — this endpoint is how staff **discover** valid
+    refs in the mobile app. It is read-only and exposes the least
+    identifying fields only (reference, city, account/activity status);
+    never contact details or earnings.
+    """
+
+    permission_classes = [IsAuthenticated, IsStaffRole]
+
+    def get(self, request, *args, **kwargs):
+        drivers = Driver.objects.order_by('driver_ref')
+        results = [
+            {
+                'driver_ref': driver.driver_ref,
+                'city': driver.city,
+                'account_status': driver.account_status,
+                'activity_status': driver.activity_status,
+            }
+            for driver in drivers
+        ]
+        return Response({'count': len(results), 'results': results})
 
 
 class DriverMeViewSet(viewsets.GenericViewSet, mixins.RetrieveModelMixin):

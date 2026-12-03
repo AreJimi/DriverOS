@@ -279,7 +279,13 @@ void main() {
     test('logout clears stored token', () async {
       final store = InMemoryTokenStore();
       await store.write('token');
-      final client = ApiClient(tokenStore: store);
+      // restore() now verifies the token against the backend; inject a
+      // mock so no real network is touched.
+      final client = ApiClient(
+        httpClient: MockClient(
+            (request) async => _json({'driver_ref': 'DRV-1'})),
+        tokenStore: store,
+      );
       final auth = AuthController(api: client, tokenStore: store);
       await auth.restore();
       expect(auth.status, AuthStatus.authenticated);
@@ -288,6 +294,44 @@ void main() {
 
       expect(auth.status, AuthStatus.unauthenticated);
       expect(await store.read(), isNull);
+    });
+
+    test('restore clears a persisted token the backend rejects', () async {
+      // Regression: a token saved by an older build (e.g. a staff
+      // account this app cannot use) used to strand the driver on 403
+      // error screens with no way back to login.
+      final store = InMemoryTokenStore();
+      await store.write('staff-token');
+      final client = ApiClient(
+        httpClient: MockClient((_) async => _json(
+            {'detail': 'Staff requests must name the driver.'},
+            status: 403)),
+        tokenStore: store,
+      );
+      final auth = AuthController(api: client, tokenStore: store);
+
+      await auth.restore();
+
+      expect(auth.status, AuthStatus.unauthenticated);
+      expect(await store.read(), isNull);
+    });
+
+    test('restore keeps the session when the backend is unreachable',
+        () async {
+      final store = InMemoryTokenStore();
+      await store.write('driver-token');
+      final client = ApiClient(
+        httpClient:
+            MockClient((_) async => throw const SocketExceptionStub()),
+        tokenStore: store,
+      );
+      final auth = AuthController(api: client, tokenStore: store);
+
+      await auth.restore();
+
+      // Offline at startup must not log the driver out.
+      expect(auth.status, AuthStatus.authenticated);
+      expect(await store.read(), 'driver-token');
     });
 
     test('401 callback clears session', () async {

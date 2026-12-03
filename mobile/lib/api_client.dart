@@ -263,6 +263,13 @@ class ApiClient {
 
   // --- Driver-facing endpoints -------------------------------------------
 
+  /// Staff-only: the driver directory for the inspection picker
+  /// (GET /api/v1/staff/drivers/).
+  Future<List<StaffDriver>> fetchStaffDrivers() async =>
+      (await getList('/staff/drivers/'))
+          .map((e) => StaffDriver.fromJson(e as Map<String, dynamic>))
+          .toList();
+
   Future<DriverProfile> fetchProfile() async =>
       DriverProfile.fromJson(await getObject('/drivers/me/'));
 

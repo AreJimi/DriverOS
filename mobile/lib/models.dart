@@ -237,6 +237,29 @@ class Recommendation {
       );
 }
 
+/// Driver directory entry for the staff inspection picker
+/// (GET /api/v1/staff/drivers/).
+class StaffDriver {
+  final String driverRef;
+  final String city;
+  final String accountStatus;
+  final String activityStatus;
+
+  const StaffDriver({
+    required this.driverRef,
+    required this.city,
+    required this.accountStatus,
+    required this.activityStatus,
+  });
+
+  factory StaffDriver.fromJson(Map<String, dynamic> json) => StaffDriver(
+        driverRef: json['driver_ref'] as String? ?? '',
+        city: json['city'] as String? ?? '',
+        accountStatus: json['account_status'] as String? ?? '',
+        activityStatus: json['activity_status'] as String? ?? '',
+      );
+}
+
 /// Churn/lifecycle status from GET /api/v1/segments/churn_status/.
 class ChurnStatus {
   final String state;

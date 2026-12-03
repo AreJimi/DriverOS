@@ -119,48 +119,35 @@ class AuthController extends ChangeNotifier {
   /// Username/password login against POST /api/v1/auth/login/.
   ///
   /// The response carries the role: `driver` accounts get their own
-  /// profile. A `staff` response is **rejected client-side** — the
-  /// backend requires staff requests to name the inspected driver
-  /// (`?driver_ref=...`) and this app has no UI to do that, so a staff
-  /// session would be a dead end of 403s.
+  /// profile; a `staff` session awaits a driver selection (the router
+  /// sends it to the inspection picker) because the backend requires
+  /// staff requests to name the driver with `?driver_ref=...`.
   Future<void> login(String username, String password) async {
     final result = await api.postObject('/auth/login/', {
       'username': username,
       'password': password,
     });
 
-    final role =
-        result['role'] == 'staff' ? AccountRole.staff : AccountRole.driver;
-    if (role == AccountRole.staff) {
-      // Never establish a dead-end session; the login screen shows
-      // [message] instead. Any previously stored token is cleared so a
-      // stale session cannot linger.
-      await tokenStore.clear();
-      _status = AuthStatus.unauthenticated;
-      notifyListeners();
-      throw const ApiException(
-        ApiErrorKind.forbidden,
-        'This is a staff account. The DriverOS app is for drivers — '
-        'please sign in with your driver account.',
-        code: ApiErrorCode.staffAccount,
-      );
-    }
-
     await tokenStore.write(result['token'] as String);
-    _role = role;
+    _role = result['role'] == 'staff' ? AccountRole.staff : AccountRole.driver;
     final driver = result['driver'] as Map<String, dynamic>?;
     _driverRef = driver?['driver_ref'] as String?;
+    // A staff session starts with no inspected driver; a driver session
+    // never sends driver_ref (the backend resolves their own profile).
+    api.inspectedDriverRef = _driverRef;
     _status = AuthStatus.authenticated;
     notifyListeners();
   }
 
-  /// Staff only: select the driver to inspect.
+  /// Staff only: select (or clear) the driver being inspected.
   ///
   /// The backend requires a `driver_ref` on every driver-facing request
-  /// made by staff, so this must be set before any data can load.
+  /// made by staff, so the inspected ref is kept in sync with the API
+  /// client here — the single place the two stay consistent.
   void setInspectedDriver(String? driverRef) {
     if (_role != AccountRole.staff) return;
     _driverRef = driverRef;
+    api.inspectedDriverRef = driverRef;
     notifyListeners();
   }
 
@@ -176,6 +163,8 @@ class AuthController extends ChangeNotifier {
       await tokenStore.write(result['token'] as String);
       final driver = result['driver'] as Map<String, dynamic>?;
       _driverRef = driver?['driver_ref'] as String?;
+      _role = AccountRole.driver; // handoff sessions are always drivers
+      api.inspectedDriverRef = null;
       _status = AuthStatus.authenticated;
       notifyListeners();
       return true;
@@ -198,6 +187,7 @@ class AuthController extends ChangeNotifier {
   Future<void> logout() async {
     await tokenStore.clear();
     _driverRef = null;
+    api.inspectedDriverRef = null;
     _status = AuthStatus.unauthenticated;
     notifyListeners();
   }

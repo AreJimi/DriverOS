@@ -28,6 +28,15 @@ class DriverOsScope extends InheritedWidget {
     return scope!;
   }
 
+  /// Tolerant staff lookup: false when the screen is pumped without a
+  /// [DriverOsScope] (direct screen widget tests).
+  static bool isStaffOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<DriverOsScope>()
+          ?.auth
+          .isStaff ??
+      false;
+
   static ApiClient apiOf(BuildContext context) => of(context).api;
   static AuthController authOf(BuildContext context) => of(context).auth;
 

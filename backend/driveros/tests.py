@@ -39,6 +39,7 @@ from driveros.services import churn as churn_service
 from driveros.services import incentives as incentive_service
 from driveros.services import metrics as metrics_service
 from driveros.services import segments as segment_service
+from rest_framework.authtoken.models import Token
 
 # --- Synthetic fixture helpers (test-only data) ----------------------------
 
@@ -515,6 +516,58 @@ class DriverAPIAuthorizationTests(TestCase):
 
 
 # --- Authentication tests (native mobile clients) ---------------------------
+
+
+class StaffDriversAPITests(TestCase):
+    """Staff-only driver directory backing the mobile inspection picker.
+
+    Staff must name a driver with ``?driver_ref=...`` on every read; this
+    endpoint lets them discover valid refs from the mobile app. Drivers
+    and anonymous clients must never see the directory.
+    """
+
+    def setUp(self):
+        self.driver_a = make_driver(
+            ref='D-STAFF-1', city='Tehran', account_status=AccountStatus.ACTIVE,
+        )
+        self.driver_b = make_driver(ref='D-STAFF-2', city='Isfahan')
+        self.staff = User.objects.create_user(
+            username='staff_dir', password='test-pass-123', is_staff=True,
+        )
+        self.driver_user = User.objects.create_user(
+            username='driver_dir', password='test-pass-123',
+        )
+        self.driver_a.user = self.driver_user
+        self.driver_a.save()
+
+    def _get(self, user=None):
+        if user is None:
+            return self.client.get('/api/v1/staff/drivers/')
+        token = Token.objects.create(user=user)
+        return self.client.get(
+            '/api/v1/staff/drivers/', HTTP_AUTHORIZATION=f'Token {token.key}',
+        )
+
+    def test_staff_can_list_drivers(self):
+        response = self._get(self.staff)
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload['count'], 2)
+        refs = [d['driver_ref'] for d in payload['results']]
+        self.assertEqual(refs, ['D-STAFF-1', 'D-STAFF-2'])
+        self.assertEqual(payload['results'][0]['city'], 'Tehran')
+        self.assertEqual(payload['results'][0]['account_status'], 'active')
+
+    def test_driver_cannot_list(self):
+        response = self._get(self.driver_user)
+        self.assertEqual(response.status_code, 403)
+
+    def test_anonymous_cannot_list(self):
+        # This DRF configuration renders missing credentials as 403 with
+        # "Authentication credentials were not provided." (measured on
+        # the live API), not 401.
+        response = self._get()
+        self.assertEqual(response.status_code, 403)
 
 
 class AuthAPITests(TestCase):

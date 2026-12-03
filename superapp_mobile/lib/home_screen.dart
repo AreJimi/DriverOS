@@ -35,6 +35,7 @@ class _HomeScreenState extends State<HomeScreen> {
       tag: 'کمپین',
       title: '۲۰٪ تخفیف ۳ سفر بعدی شما',
       caption: 'با کد SNAPP20 در پرداخت',
+      action: 'ثبت‌نام',
       icon: Icons.local_taxi_rounded,
       start: SnappColors.green,
       end: SnappColors.greenDeep,
@@ -43,6 +44,7 @@ class _HomeScreenState extends State<HomeScreen> {
       tag: 'اسنپ فود',
       title: 'ارسال رایگان این هفته',
       caption: 'روی اولین سفارش غذای شما',
+      action: 'سفارش بده',
       icon: Icons.restaurant_rounded,
       start: SnappColors.coral,
       end: SnappColors.amber,
@@ -51,6 +53,7 @@ class _HomeScreenState extends State<HomeScreen> {
       tag: 'اسنپ دکتر',
       title: 'پزشک در دسترس، همه‌روزه',
       caption: 'ویزیت آنلاین، شبانه‌روز',
+      action: 'دریافت نوبت',
       icon: Icons.medical_services_rounded,
       start: SnappColors.sky,
       end: SnappColors.violet,
@@ -92,8 +95,14 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 12),
           _ServicesPanel(
             onServiceTap: (service) =>
-                _preview('${service.label} — به‌زودی'),
+                _preview(
+                  service == null
+                      ? 'بیشتر — به‌زودی'
+                      : '${service.label} — به‌زودی',
+                ),
           ),
+          const SizedBox(height: 12),
+          const _CategoryRow(),
           const SizedBox(height: 20),
           _DriverOsCard(link: widget.link, onPreview: _preview),
           const SizedBox(height: 20),
@@ -121,7 +130,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 12),
           SizedBox(
-            height: 128,
+            height: 220,
             child: PageView.builder(
               controller: _promotions,
               itemCount: _promos.length,
@@ -167,18 +176,18 @@ class _SearchBar extends StatelessWidget {
               ),
               child: const Row(
                 children: [
-                  Icon(
-                    Icons.search_rounded,
-                    size: 20,
-                    color: SnappColors.inkSoft,
-                  ),
-                  SizedBox(width: 8),
                   Text(
                     'جست‌وجو در سرویس‌های اسنپ',
                     style: TextStyle(
                       fontSize: 12.5,
                       color: SnappColors.inkSoft,
                     ),
+                  ),
+                  SizedBox(width: 8),
+                  Icon(
+                    Icons.search_rounded,
+                    size: 20,
+                    color: SnappColors.inkSoft,
                   ),
                 ],
               ),
@@ -252,20 +261,23 @@ class _SnappPlusBanner extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    'اسنپ پلاس',
+                    'با اسنپ‌پلاس سفرهات را رایگان کن!',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 16,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.w800,
                       color: Colors.white,
                     ),
                   ),
                   SizedBox(height: 4),
                   Text(
-                    'سفرهای رایگان — ۲٬۰۰۰٬۰۰۰ تومان جایزه برای ۴۰ نفر',
+                    '۲ میلیون تومان جایزه برای ۴۰ نفر',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
                       color: Colors.white,
                     ),
                   ),
@@ -449,7 +461,7 @@ class _SectionHeader extends StatelessWidget {
 class _ServicesPanel extends StatelessWidget {
   const _ServicesPanel({required this.onServiceTap});
 
-  final ValueChanged<SnappService> onServiceTap;
+  final ValueChanged<SnappService?> onServiceTap;
 
   @override
   Widget build(BuildContext context) {
@@ -472,11 +484,13 @@ class _ServicesPanel extends StatelessWidget {
         const SizedBox(height: 12),
         Row(
           children: [
+            // Real app's small row: بیشتر (+) then the venture tiles.
             for (final (index, service) in kSuperappServices
                 .skip(3)
-                .take(4)
+                .take(3)
                 .indexed) ...[
-              if (index > 0) const SizedBox(width: 10),
+              if (index == 0)
+                Expanded(child: _MoreTile(onTap: () => onServiceTap(null))),
               Expanded(
                 child: _SmallTile(
                   service: service,
@@ -504,38 +518,29 @@ class _LargeTile extends StatelessWidget {
       key: Key('service-${service.id}'),
       borderRadius: BorderRadius.circular(18),
       onTap: onTap,
-      child: Container(
-        height: 92,
-        decoration: BoxDecoration(
-          color: SnappColors.surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: SnappColors.line),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: service.tint.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(service.icon, size: 24, color: service.tint),
+      child: Column(
+        children: [
+          Container(
+            height: 86,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: SnappColors.surface,
+              borderRadius: BorderRadius.circular(16),
             ),
-            const SizedBox(height: 8),
-            Text(
-              service.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: SnappColors.ink,
-              ),
+            child: Icon(service.icon, size: 38, color: service.tint),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            service.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: SnappColors.ink,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -561,18 +566,19 @@ class _SmallTile extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               Container(
-                width: 52,
-                height: 52,
+                width: 56,
+                height: 56,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: service.tint.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
+                  color: SnappColors.surface,
+                  borderRadius: BorderRadius.circular(16),
                 ),
-                child: Icon(service.icon, size: 24, color: service.tint),
+                child: Icon(service.icon, size: 28, color: service.tint),
               ),
               if (service.badge != null)
                 Positioned(
-                  top: -5,
-                  right: -8,
+                  top: -6,
+                  left: -4,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 6,
@@ -650,6 +656,7 @@ class _Promo {
     required this.title,
     required this.caption,
     required this.icon,
+    required this.action,
     required this.start,
     required this.end,
   });
@@ -658,11 +665,14 @@ class _Promo {
   final String title;
   final String caption;
   final IconData icon;
+  final String action;
   final Color start;
   final Color end;
 }
 
-/// One campaign card (visual only).
+/// One campaign card (visual only) — tall banner on top, white content
+/// strip below with the title on the right and an outlined action
+/// button on the left, like the real campaign cards.
 class _PromoCard extends StatelessWidget {
   const _PromoCard({required this.promo});
 
@@ -673,68 +683,124 @@ class _PromoCard extends StatelessWidget {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: LinearGradient(
-          colors: [promo.start, promo.end],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        borderRadius: BorderRadius.circular(20),
+        color: SnappColors.surface,
+        border: Border.all(color: SnappColors.line),
       ),
-      child: Stack(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Positioned(
-            right: -18,
-            bottom: -22,
-            child: Icon(
-              promo.icon,
-              size: 110,
-              color: Colors.white.withValues(alpha: 0.16),
+          // Banner half.
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [promo.start, promo.end],
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: -14,
+                  bottom: -18,
+                  child: Icon(
+                    promo.icon,
+                    size: 96,
+                    color: Colors.white.withValues(alpha: 0.20),
+                  ),
+                ),
+                Positioned(
+                  top: 14,
+                  right: 16,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.22),
+                      borderRadius: BorderRadius.circular(100),
+                    ),
+                    child: Text(
+                      promo.tag,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 16,
+                  right: 16,
+                  bottom: 16,
+                  left: 16,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      promo.title,
+                      textAlign: TextAlign.right,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        height: 1.3,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          // Content strip: caption (right) + outlined action (left).
+          Container(
+            height: 54,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: const BoxDecoration(
+              color: SnappColors.surface,
+              borderRadius: BorderRadius.vertical(
+                bottom: Radius.circular(20),
+              ),
+            ),
+            child: Row(
               children: [
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
+                    horizontal: 14,
+                    vertical: 7,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.22),
-                    borderRadius: BorderRadius.circular(100),
+                    border: Border.all(color: SnappColors.green),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
-                    promo.tag.toUpperCase(),
+                    promo.action,
                     style: const TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.7,
-                      color: Colors.white,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: SnappColors.green,
                     ),
                   ),
                 ),
                 const Spacer(),
-                Text(
-                  promo.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    height: 1.2,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  promo.caption,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: Colors.white.withValues(alpha: 0.85),
+                Expanded(
+                  child: Text(
+                    promo.caption,
+                    textAlign: TextAlign.right,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      height: 1.3,
+                      color: SnappColors.ink,
+                    ),
                   ),
                 ),
               ],
@@ -746,70 +812,77 @@ class _PromoCard extends StatelessWidget {
   }
 }
 
-/// Snapp Club points teaser (from ``super_app_home_points_unit``).
+/// Snapp Club teaser — dark banner band like the real club promotions.
 class _ClubPointsCard extends StatelessWidget {
   const _ClubPointsCard();
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: SnappColors.greenSoft,
+        gradient: const LinearGradient(
+          colors: [Color(0xFF3B1670), Color(0xFF1F0B3E)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.stars_rounded,
-              size: 24,
-              color: SnappColors.amber,
-            ),
-          ),
-          const SizedBox(width: 12),
           const Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'اسنپ کلاب',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: SnappColors.ink,
-                  ),
+                Row(
+                  children: [
+                    Icon(Icons.emoji_events_rounded, size: 18, color: SnappColors.amber),
+                    SizedBox(width: 6),
+                    Text(
+                      'اسنپ کلاب',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
                 ),
-                SizedBox(height: 2),
+                SizedBox(height: 6),
                 Text(
-                  '۲۱۰ امتیاز تا سطح طلایی',
-                  style: TextStyle(fontSize: 11.5, color: SnappColors.inkSoft),
+                  'با هر سفارش امتیاز بگیر و جایزه ببر!',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.4,
+                    color: Colors.white,
+                  ),
                 ),
               ],
             ),
           ),
-          const Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '۱٬۲۴۰',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: SnappColors.green,
+          const SizedBox(width: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Column(
+              children: [
+                Text(
+                  '۱٬۲۴۰',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: SnappColors.ink,
+                  ),
                 ),
-              ),
-              Text(
-                'امتیاز',
-                style: TextStyle(fontSize: 10, color: SnappColors.inkSoft),
-              ),
-            ],
+                Text(
+                  'امتیاز',
+                  style: TextStyle(fontSize: 9.5, color: SnappColors.inkSoft),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -1026,6 +1099,113 @@ class _Dot extends StatelessWidget {
         color: SnappColors.greenStatus,
         shape: BoxShape.circle,
       ),
+    );
+  }
+}
+
+/// The بیشتر ("More") tile — a plus badge like the real app's small
+/// row. Tapping it is a preview action; no route is pushed.
+class _MoreTile extends StatelessWidget {
+  const _MoreTile({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Column(
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: SnappColors.surface,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Icon(
+              Icons.add_rounded,
+              size: 28,
+              color: SnappColors.inkSoft,
+            ),
+          ),
+          const SizedBox(height: 7),
+          Text(
+            'بیشتر',
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: SnappColors.ink,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One entry of the category circles row.
+class _Category {
+  const _Category(this.emoji, this.label);
+
+  final String emoji;
+  final String label;
+}
+
+/// The soft-pink category circles under the services panel
+/// (هدیه، پروتئین، میوه، گل و گیاه، شیرینی) like the real home.
+class _CategoryRow extends StatelessWidget {
+  const _CategoryRow();
+
+  static const List<_Category> _categories = [
+    _Category('🎁', 'هدیه'),
+    _Category('🥩', 'پروتئین'),
+    _Category('🍊', 'میوه'),
+    _Category('🪴', 'گل و گیاه'),
+    _Category('🧁', 'شیرینی'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (final (index, category) in _categories.indexed) ...[
+          if (index > 0) const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              children: [
+                AspectRatio(
+                  aspectRatio: 1,
+                  child: Container(
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFFDEFF3),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      category.emoji,
+                      style: const TextStyle(fontSize: 26),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  category.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w500,
+                    color: SnappColors.ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

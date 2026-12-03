@@ -29,10 +29,19 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('home-screen')), findsOneWidget);
-      // Below the fold after the redesign — find it with offstage
-      // children included (it is laid out, just scrolled away).
+      // Scroll down: the lower cards (DriverOS, Where-to) are built
+      // lazily by the ListView, so bring them into the cache first.
+      await tester.drag(find.byKey(const Key('home-screen')), const Offset(0, -320));
+      await tester.pumpAndSettle();
+
+      // Below the fold after the redesign — find them with offstage
+      // children included (they are laid out, just scrolled away).
       expect(
         find.byKey(const Key('where-to-card'), skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('open-driveros'), skipOffstage: false),
         findsOneWidget,
       );
       expect(find.byKey(const Key('open-driveros')), findsOneWidget);
@@ -98,7 +107,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // The Where-to card sits below the fold after the redesign.
-      await tester.drag(find.byKey(const Key('home-screen')), const Offset(0, -300));
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('where-to-card')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('where-to-card')));
@@ -147,6 +160,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // The DriverOS card sits below the fold; scroll to it first.
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('open-driveros')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
       await tester.tap(find.byKey(const Key('open-driveros')));
       // The busy state spins (an endless animation), so settle manually
       // and only pumpAndSettle once the spinner is gone again.
@@ -178,6 +199,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // The DriverOS card sits below the fold; scroll to it first.
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('open-driveros')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
       await tester.tap(find.byKey(const Key('open-driveros')));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
@@ -201,6 +230,14 @@ void main() {
             },
           ),
         ),
+      );
+      await tester.pumpAndSettle();
+
+      // The DriverOS card sits below the fold; scroll to it first.
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('open-driveros')),
+        200,
+        scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
 

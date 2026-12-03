@@ -66,6 +66,15 @@ The `driveros://` scheme is declared in
 `ios/Runner/Info.plist` (`LSApplicationQueriesSchemes`) so the launch
 resolves on modern OS versions.
 
+## Language / زبان
+
+The preview is fully **Persian (Farsi) and right-to-left**, like the real
+app: `MaterialApp` is configured with `locale: Locale('fa)`,
+`flutter_localizations` delegates, and a root `Directionality.rtl`
+wrapper. All visible strings — navigation, home, orders, vouchers, club,
+ride view, profile sheet, snackbars — are Persian with Persian digits
+(e.g. «۲٬۰۰۰٬۰۰۰ تومان»); brand names like DriverOS stay in Latin.
+
 ## Run
 
 ```sh

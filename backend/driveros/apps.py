@@ -1,0 +1,9 @@
+"""DriverOS app config."""
+
+from django.apps import AppConfig
+
+
+class DriverosConfig(AppConfig):
+    default_auto_field = 'django.db.models.BigAutoField'
+    name = 'driveros'
+    verbose_name = 'DriverOS AI'

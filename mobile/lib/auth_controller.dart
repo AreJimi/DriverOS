@@ -1,0 +1,132 @@
+/// Authentication state and controller for the DriverOS driver app.
+///
+/// Owns the session token lifecycle: secure storage, login, superapp
+/// handoff exchange, and logout. The [go_router] redirect guard reads
+/// [AuthStatus] from this controller to decide which routes are
+/// reachable (SKILL.md section 8: secure authentication and token
+/// handling; never persist tokens in plain preferences).
+library;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'api_client.dart';
+
+/// Authentication phases exposed to the router and UI.
+enum AuthStatus { unknown, unauthenticated, authenticated }
+
+/// Secure token store backed by flutter_secure_storage.
+///
+/// The [TokenStore] abstraction lives in [ApiClient]; this is the app
+/// shell implementation used in production builds. Tests inject
+/// [InMemoryTokenStore] instead.
+class SecureTokenStore implements TokenStore {
+  static const _key = 'driveros_api_token';
+  final FlutterSecureStorage _storage;
+
+  SecureTokenStore([FlutterSecureStorage? storage])
+      : _storage = storage ??
+            const FlutterSecureStorage(
+              aOptions: AndroidOptions(encryptedSharedPreferences: true),
+            );
+
+  @override
+  Future<String?> read() => _storage.read(key: _key);
+
+  @override
+  Future<void> write(String token) => _storage.write(key: _key, value: token);
+
+  @override
+  Future<void> clear() => _storage.delete(key: _key);
+}
+
+/// Change notifier holding the authentication state.
+///
+/// The router listens via [Listenable] so navigation redirects re-run
+/// whenever the session changes (login, logout, 401 handling).
+class AuthController extends ChangeNotifier {
+  final ApiClient api;
+  final TokenStore tokenStore;
+
+  AuthStatus _status = AuthStatus.unknown;
+  String? _driverRef;
+
+  AuthController({required this.api, TokenStore? tokenStore})
+      : tokenStore = tokenStore ?? SecureTokenStore();
+
+  AuthStatus get status => _status;
+  String? get driverRef => _driverRef;
+
+  /// Whether a token exists on disk but has not been verified yet.
+  /// Used by the router to show a loading state instead of flashing
+  /// the login screen.
+  bool _restoring = true;
+  bool get restoring => _restoring;
+
+  /// Restore any persisted session at app start.
+  Future<void> restore() async {
+    final token = await tokenStore.read();
+    if (token == null || token.isEmpty) {
+      _status = AuthStatus.unauthenticated;
+      _restoring = false;
+      notifyListeners();
+      return;
+    }
+    // Optimistically treat the persisted token as valid; the first API
+    // call will surface a 401 and [handleUnauthorized] will clear it.
+    _status = AuthStatus.authenticated;
+    _restoring = false;
+    notifyListeners();
+  }
+
+  /// Username/password login against POST /api/v1/auth/login/.
+  Future<void> login(String username, String password) async {
+    final result = await api.postObject('/auth/login/', {
+      'username': username,
+      'password': password,
+    });
+    await tokenStore.write(result['token'] as String);
+    final driver = result['driver'] as Map<String, dynamic>?;
+    _driverRef = driver?['driver_ref'] as String?;
+    _status = AuthStatus.authenticated;
+    notifyListeners();
+  }
+
+  /// Exchange a superapp handoff token for a driver session.
+  ///
+  /// Called when the app is opened via a superapp deep link
+  /// (driveros://superapp?token=...). Returns true on success.
+  Future<bool> exchangeHandoffToken(String handoffToken) async {
+    try {
+      final result = await api.postObject('/auth/superapp/exchange/', {
+        'handoff_token': handoffToken,
+      });
+      await tokenStore.write(result['token'] as String);
+      final driver = result['driver'] as Map<String, dynamic>?;
+      _driverRef = driver?['driver_ref'] as String?;
+      _status = AuthStatus.authenticated;
+      notifyListeners();
+      return true;
+    } on ApiException {
+      return false;
+    }
+  }
+
+  /// A 401 arrived from the API: the session is no longer valid.
+  /// Clears the stored token and forces the router back to login.
+  Future<void> handleUnauthorized() async {
+    await tokenStore.clear();
+    if (_status != AuthStatus.unauthenticated) {
+      _status = AuthStatus.unauthenticated;
+      notifyListeners();
+    }
+  }
+
+  /// Explicit logout: clear the token and any cached session state.
+  Future<void> logout() async {
+    await tokenStore.clear();
+    _driverRef = null;
+    _status = AuthStatus.unauthenticated;
+    notifyListeners();
+  }
+}

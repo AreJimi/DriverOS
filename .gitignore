@@ -3,3 +3,38 @@
 **/migrations/0*
 __pycache__/
 *.py[cod]
+# Python
+*.pyc
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# IDE
+.vscode/
+
+# Git
+.git/
+
+# Build and generated files
+dist/
+build/
+*.egg-info/
+.coverage
+htmlcov/
+
+# Dependencies
+node_modules/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+
+# Large data
+*.csv
+*.parquet
+*.sqlite
+*.db

@@ -1,0 +1,38 @@
+.git/
+.idea/
+.venv/
+venv/
+__pycache__/
+*.pyc
+node_modules/
+dist/
+build/
+*.log
+*.csv
+*.parquet
+*.sqlite
+*.db
+
+# --- Prevent context/payload blowups in AI chats (413 FUNCTION_PAYLOAD_TOO_LARGE) ---
+# Apps & binary packages: reading these floods the model context
+# (Snapp-308-1.apk alone is 96 MB).
+*.apk
+*.aab
+*.ipa
+*.keystore
+*.jks
+
+# Binary/spreadsheet data: unreadable as text, useless to the model
+*.xlsx
+*.xls
+
+# Flutter/Gradle generated artifacts (mobile/ and superapp_mobile/ are >400 MB each)
+.dart_tool/
+ios/Pods/
+ios/build/
+android/.gradle/
+android/build/
+**/build/
+
+# Minified vendor bundles (600 KB three.min.js etc.) — noise for the model
+presentation/assets/vendor/

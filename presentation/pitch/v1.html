@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DriverOS AI Pitch</title>
+<link href="../assets/fonts/fonts-314a192e.css" rel="stylesheet">
+<style>
+/* VOICE work, pitched on a stage: first hackathon session, jury and team
+   IDEA a retention control room: the same console ops will use, then the driver's phone, then the money
+   PICTURE per section: live console with a rotating driver profile; phone with the personalised offer; impact calculator; AI loop; 0-to-100 track
+   COLOUR night navy stage #0b1626, mint #3fd19c (kept, approved), coral #ff7a59 (risk), sky #8fd3ff (data), white ink
+   TYPE Outfit display + Inter text, same as the dashboard
+   LAYOUT full-height bands, title block left and picture right on laptop; stacked title, picture, detail on phone */
+:root{color-scheme:dark;--bg:#0b1626;--bg2:#0f1e33;--card:#132640;--card2:#183052;--ink:#eef4fa;--mute:#9db0c6;--line:#24395a;--mint:#3fd19c;--coral:#ff7a59;--sky:#8fd3ff;--gold:#f5c451;--mintbg:#123a33;--coralbg:#3a2026}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-snap-type:y proximity}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;letter-spacing:-.02em;margin:0;line-height:1.06;font-weight:600}
+h1{font-size:clamp(38px,4.8vw,64px)}
+h2{font-size:clamp(30px,3.6vw,48px)}
+h3{font-size:19px}
+p{margin:0}
+.band{min-height:100svh;scroll-snap-align:start;padding-block:clamp(84px,9vh,110px) clamp(40px,6vh,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));position:relative}
+.band:nth-of-type(even){background:var(--bg2)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{color:var(--mute);font-size:18px;max-width:60ch;margin-top:14px}
+.kicker{color:var(--mint);font:600 15px Outfit,sans-serif;margin-bottom:12px}
+.est{display:inline-block;font-size:13px;color:var(--gold);border:1px solid #f5c45155;border-radius:20px;padding:2px 10px;white-space:nowrap}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.mint{color:var(--mint)}.coral{color:var(--coral)}.sky{color:var(--sky)}.gold{color:var(--gold)}
+.num{font-family:Outfit,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+a{color:var(--sky)}
+
+/* top nav */
+.nav{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;gap:18px;padding:12px max(5vw,16px);padding-top:calc(12px + env(safe-area-inset-top,0px));background:#0b1626e6;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.logo{font:700 19px Outfit,sans-serif;white-space:nowrap}.logo b{color:var(--mint)}
+.nav li{flex:none}
+.nav ol{flex:1;display:flex;gap:4px;list-style:none;margin:0;padding:0;overflow-x:auto;scrollbar-width:none}
+.nav a{display:block;color:var(--mute);text-decoration:none;font-size:14px;padding:7px 12px;border-radius:20px;white-space:nowrap}
+.nav a.on{background:var(--mint);color:#0b1626;font-weight:600}
+.pager{position:fixed;right:max(2vw,12px);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:20;display:flex;gap:8px}
+.pager button{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;cursor:pointer}
+.pager button:hover{background:var(--card2)}
+
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:40px;align-items:center}
+.hero .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:34px}
+.hero .stats div{border-top:2px solid var(--line);padding-top:10px}
+.hero .stats b{display:block;font:600 clamp(26px,3vw,38px) Outfit,sans-serif}
+.hero .stats span{font-size:14px;color:var(--mute)}
+.field{position:relative;aspect-ratio:1/1;max-height:560px;width:100%;margin-inline:auto}
+.field svg{position:absolute;inset:0;width:100%;height:100%}
+.team{margin-top:26px;color:var(--mute);font-size:15px}
+
+/* console showcase */
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:end;margin-bottom:28px}
+.browser{background:#08111e;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 30px 60px -30px #000}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#0e1b2e;border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}
+.bar i{width:11px;height:11px;border-radius:50%;background:#2c4466;display:inline-block}
+.bar .url{flex:1;background:#0b1626;border-radius:8px;padding:4px 12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.live{display:inline-flex;align-items:center;gap:6px;color:var(--mint);font-weight:600;font-size:13px;white-space:nowrap}
+.live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mint);animation:pulse 1.6s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #3fd19c99}100%{box-shadow:0 0 0 10px #3fd19c00}}
+.console{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;padding:16px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:16px 16px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.kpi b{display:block;font:600 26px Outfit,sans-serif}.kpi>span{font-size:13px;color:var(--mute)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.panel h3{font-size:16px;margin-bottom:4px}.panel .s{font-size:13px;color:var(--mute)}
+.dumb{display:grid;gap:5px;margin-top:12px}
+.dr{display:grid;grid-template-columns:40px minmax(0,1fr) 44px;gap:8px;align-items:center;font-size:13px;cursor:pointer;border-radius:6px;padding:2px 4px}
+.dr:hover,.dr.sel{background:var(--card2)}
+.dr .t{position:relative;height:14px}
+.dr .t .ln{position:absolute;top:6px;height:3px;background:var(--coral);opacity:.45;border-radius:2px;transition:left .8s,width .8s}
+.dr .t .a,.dr .t .b{position:absolute;top:2px;width:10px;height:10px;border-radius:50%;margin-left:-5px;transition:left .8s}
+.dr .t .a{background:var(--mute)}.dr .t .b{background:var(--coral)}
+.dr .p{text-align:right;color:var(--coral);font-variant-numeric:tabular-nums}
+.prof .top{display:flex;justify-content:space-between;gap:10px;align-items:start}
+.prof .id{font:600 24px Outfit,sans-serif}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:20px;padding:2px 9px;white-space:nowrap}
+.tag.h{background:var(--coralbg);color:var(--coral)}.tag.m{background:#3a3016;color:var(--gold)}.tag.ok{background:var(--mintbg);color:var(--mint)}
+.ring{width:74px;height:74px;flex:none;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font:600 18px Outfit,sans-serif}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.facts div{background:#0e1b2e;border-radius:10px;padding:8px 10px}.facts b{display:block;font:600 18px Outfit,sans-serif}.facts span{font-size:12px;color:var(--mute)}
+.weeks{display:flex;align-items:end;gap:4px;height:62px;margin:6px 0 10px}
+.weeks i{flex:1;background:#2a4366;border-radius:3px 3px 0 0;transition:height .7s}
+.weeks i.now{background:var(--coral)}.weeks i.prev{background:var(--sky)}
+.rec{border:1px dashed var(--mint);border-radius:10px;padding:10px;font-size:14px}
+.rec .g{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:13px;color:var(--mint)}
+.fade{animation:fade .6s both}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:20px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer;min-height:40px}
+.chip.on{background:var(--mint);color:#0b1626;border-color:var(--mint);font-weight:600}
+.btnlink{display:inline-block;background:var(--mint);color:#0b1626;font-weight:600;text-decoration:none;border-radius:10px;padding:11px 18px}
+.feat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
+.feat p{color:var(--mute);font-size:15px;margin-top:6px}
+
+/* phone */
+.offer{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,380px) minmax(0,1fr);gap:28px;align-items:center}
+.phone{width:100%;max-width:min(320px,calc((100svh - 120px)*.486));margin:0 auto;aspect-ratio:9/18.5;background:#05090f;border-radius:44px;padding:12px;border:2px solid #2a3c58;box-shadow:0 40px 80px -30px #000,inset 0 0 0 2px #0e1726;position:relative}
+.screen{position:relative;height:100%;border-radius:34px;overflow:hidden;background:#f3f6f9;color:#0f1b2b;font-size:14px;display:flex;flex-direction:column}
+.sb{display:flex;justify-content:space-between;padding:12px 22px 6px;font-weight:600;font-size:13px}
+.notch{position:absolute;top:10px;left:50%;width:96px;height:26px;margin-left:-48px;background:#05090f;border-radius:20px;z-index:3}
+.ahead{display:flex;justify-content:space-between;align-items:center;padding:8px 16px 10px}
+.ahead b{font:700 18px Outfit,sans-serif}
+.online{background:#dff6ec;color:#0c7a52;font-weight:600;font-size:12px;border-radius:20px;padding:4px 10px}
+.earn{margin:0 14px;background:#fff;border-radius:16px;padding:12px 14px;display:flex;justify-content:space-between;box-shadow:0 1px 2px #0001}
+.earn span{font-size:12px;color:#5b6b80}.earn b{display:block;font:600 18px Outfit,sans-serif}
+.push{position:absolute;left:10px;right:10px;top:44px;background:#ffffffee;backdrop-filter:blur(6px);border-radius:16px;padding:10px 12px;box-shadow:0 8px 24px #0003;z-index:4;font-size:13px;display:flex;gap:10px;align-items:center;transform:translateY(-140%);transition:transform .6s cubic-bezier(.2,.9,.3,1.2)}
+.push.show{transform:none}
+.push .ic{width:34px;height:34px;border-radius:9px;background:#0b1626;color:var(--mint);display:grid;place-items:center;font:700 15px Outfit,sans-serif;flex:none}
+.ocard{margin:12px 14px 0;background:linear-gradient(160deg,#0f2a48,#0b1626);color:#fff;border-radius:20px;padding:16px;position:relative;overflow:hidden}
+.ocard .for{font-size:12px;color:var(--sky)}
+.ocard .ttl{font:600 21px/1.15 Outfit,sans-serif;margin:6px 0 10px}
+.ocard .why{font-size:13px;color:#c6d4e4;margin-bottom:12px}
+.prog{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.prog .tr{flex:1;height:8px;background:#ffffff22;border-radius:6px;overflow:hidden}
+.prog .tr i{display:block;height:100%;width:0;background:var(--mint);border-radius:6px;transition:width 1.4s ease}
+.prog span{font-size:12px;color:#c6d4e4;white-space:nowrap}
+.ocard .cta{background:var(--mint);color:#0b1626;border-radius:12px;text-align:center;padding:11px;font-weight:700;cursor:pointer;transition:transform .15s}
+.ocard .cta:active{transform:scale(.97)}
+.ocard .cta.done{background:#fff;color:#0c7a52}
+.ocard .exp{display:flex;justify-content:space-between;font-size:12px;color:#9db0c6;margin-top:10px}
+.mini{margin:12px 14px;display:grid;gap:8px}
+.mini div{background:#fff;border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;font-size:13px}
+.mini span{color:#5b6b80}
+.tabbar{margin-top:auto;display:flex;justify-content:space-around;padding:10px 0 16px;background:#fff;border-top:1px solid #e3e8ee;font-size:11px;color:#5b6b80}
+.tabbar .on{color:#0c7a52;font-weight:600}
+.anno{display:grid;gap:14px}
+.anno .card{padding:16px}
+.anno h3{font-size:17px;margin-bottom:4px}
+.anno p{color:var(--mute);font-size:15px}
+.chk{display:grid;gap:6px;margin-top:8px;font-size:14px}
+.chk span{display:flex;gap:8px}.chk span::before{content:"✓";color:var(--mint);font-weight:700}
+.gauge{height:12px;background:#0e1b2e;border-radius:8px;position:relative;margin:10px 0 6px;overflow:hidden}
+.gauge i{position:absolute;left:0;top:0;bottom:0;background:var(--mint);border-radius:8px;transition:width 1s}
+.gl{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+
+/* impact */
+.wins{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:30px}
+.win{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:6px}
+.win.big{background:linear-gradient(160deg,#134a3c,#0f2a3a);border-color:#3fd19c66}
+.win b.num{font-size:clamp(30px,3.2vw,44px);line-height:1.05}
+.win h3{font-size:17px}
+.win p{color:var(--mute);font-size:14px}
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px;margin-top:16px}
+.sl{display:grid;gap:16px}
+.sl label{display:flex;justify-content:space-between;gap:10px;font-size:15px;margin-bottom:6px}
+.sl label b{font-family:Outfit,sans-serif;color:var(--mint);white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--mint);height:28px}
+.guardviz{display:grid;gap:7px;margin-top:12px}
+.gv{display:grid;grid-template-columns:44px minmax(0,1fr) 92px;gap:10px;align-items:center;font-size:13px}
+.gv .t{position:relative;height:16px;background:#0e1b2e;border-radius:4px}
+.gv .t .c{position:absolute;inset:0 auto 0 0;background:#2a4366;border-radius:4px}
+.gv .t .o{position:absolute;inset:3px auto 3px 0;background:var(--mint);border-radius:3px;transition:width 1s}
+.gv .v{text-align:right;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
+/* AI loop */
+.ai{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:36px;align-items:center}
+.loop{position:relative;aspect-ratio:1/1;max-width:520px;width:100%;margin:0 auto}
+.loop .orb{position:absolute;inset:14%;border:2px dashed #3fd19c55;border-radius:50%}
+.loop .spin{position:absolute;inset:14%;animation:spin 10s linear infinite}
+.loop .spin i{position:absolute;top:-8px;left:50%;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--mint);box-shadow:0 0 18px var(--mint)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loop .core{position:absolute;inset:36%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3fd19c,#127a5a);display:grid;place-items:center;text-align:center;color:#0b1626;font:700 clamp(18px,2.4vw,26px)/1.05 Outfit,sans-serif;box-shadow:0 0 60px -6px #3fd19c88}
+.node{position:absolute;width:30%;transform:translate(-50%,-50%);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px;text-align:center;cursor:pointer;transition:border-color .3s,background .3s}
+.node b{display:block;font:600 15px Outfit,sans-serif}.node span{font-size:12px;color:var(--mute)}
+.node.on{border-color:var(--mint);background:var(--card2)}
+.aid{min-height:300px}
+.aid h3{font-size:24px;margin:6px 0 8px}
+.aid ul{margin:12px 0 0;padding-left:20px;color:var(--mute)}
+.aid li{margin-bottom:6px}
+.aid .vs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.aid .vs div{background:#0e1b2e;border-radius:10px;padding:10px 12px;font-size:14px}
+.aid .vs span{display:block;font-size:12px;color:var(--mute)}
+.rfm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}
+.rfm div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.rfm b{font:600 28px Outfit,sans-serif;color:var(--sky)}
+.rfm p{font-size:14px;color:var(--mute)}
+
+/* flow */
+.track{position:relative;margin:40px 0 18px;height:56px}
+.track .rail{position:absolute;left:0;right:0;top:26px;height:6px;background:var(--line);border-radius:4px}
+.track .fill{position:absolute;left:0;top:26px;height:6px;background:linear-gradient(90deg,var(--sky),var(--mint));border-radius:4px;width:0}
+.track .car{position:absolute;top:12px;width:34px;height:34px;margin-left:-17px;border-radius:50%;background:var(--mint);display:grid;place-items:center;color:#0b1626;font:700 12px Outfit,sans-serif;box-shadow:0 0 22px #3fd19c99;left:0}
+.track .st{position:absolute;top:18px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:var(--bg2);border:3px solid var(--line);transition:border-color .3s,background .3s}
+.track .st.on{border-color:var(--mint);background:var(--mint)}
+.track .pc{position:absolute;top:-14px;transform:translateX(-50%);font:600 14px Outfit,sans-serif;color:var(--mute)}
+.steps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;transition:border-color .3s,transform .3s}
+.step.on{border-color:var(--mint);transform:translateY(-4px)}
+.step .n{font:700 26px Outfit,sans-serif;color:var(--sky)}
+.step h3{font-size:16px;margin:4px 0 6px}
+.step p{font-size:14px;color:var(--mute)}
+.step .got{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:14px;color:var(--mint)}
+.close{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;margin-top:34px;align-items:stretch}
+.close ol{margin:10px 0 0;padding-left:20px;color:var(--mute)}
+.close li{margin-bottom:6px}
+.foot{font-size:13px;color:var(--mute);margin-top:26px;max-width:110ch}
+
+/* entrance animation, played when a band comes into view */
+.in .rise{animation:fade .8s both}
+.in .rise:nth-child(2){animation-delay:.08s}.in .rise:nth-child(3){animation-delay:.16s}.in .rise:nth-child(4){animation-delay:.24s}.in .rise:nth-child(5){animation-delay:.32s}.in .rise:nth-child(6){animation-delay:.4s}
+
+@media(max-width:1000px){.hero,.split,.ai,.close{grid-template-columns:1fr}.console{grid-template-columns:1fr}.offer{grid-template-columns:1fr}.offer .anno{order:3}.wins{grid-template-columns:repeat(2,minmax(0,1fr))}.calc{grid-template-columns:1fr}.steps{grid-template-columns:repeat(3,minmax(0,1fr))}.field{max-height:420px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.feat,.wins,.rfm{grid-template-columns:1fr}.steps{grid-template-columns:1fr}.track{display:none}.hero .stats{grid-template-columns:1fr 1fr 1fr}.nav .logo{display:none}.band{min-height:auto}.pager{display:none}.node{width:36%;padding:6px}.node span{display:none}.lede{font-size:16px}.aid .vs{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+
+<nav class="nav">
+  <div class="logo">DriverOS <b>AI</b></div>
+  <ol id="nav">
+    <li><a href="#intro">Intro</a></li>
+    <li><a href="#console">Console</a></li>
+    <li><a href="#offer">In the app</a></li>
+    <li><a href="#impact">Business impact</a></li>
+    <li><a href="#ai">AI's role</a></li>
+    <li><a href="#flow">0 to 100</a></li>
+  </ol>
+</nav>
+<div class="pager"><button id="prev" aria-label="Previous section">↑</button><button id="next" aria-label="Next section">↓</button></div>
+
+<!-- INTRO -->
+<section class="band" id="intro">
+ <div class="wrap hero">
+  <div>
+   <div class="kicker rise">Snapp hackathon · Team Fariba</div>
+   <h1 class="rise">Keep the drivers who are leaving, at a price that always pays.</h1>
+   <p class="lede rise">DriverOS AI spots each driver drifting toward churn, picks the one offer that answers their real problem, and checks that it costs less than the profit that driver brings Snapp every month.</p>
+   <div class="stats rise">
+    <div><b class="num" data-to="3.5" data-dec="1" data-suf="M">3.5M</b><span>active drivers, about 3 to 4M</span></div>
+    <div><b class="num coral">14 days</b><span>without a trip means churned</span></div>
+    <div><b class="num mint">0</b><span>offers allowed to lose money (today: 185 of 291 did)</span></div>
+   </div>
+   <p class="team rise">Fariba, Ali, Arshia and Reyhaneh</p>
+  </div>
+  <div class="field" id="field" aria-label="Animated field of drivers, some drifting away and being pulled back"></div>
+ </div>
+</section>
+
+<!-- CONSOLE -->
+<section class="band" id="console">
+ <div class="wrap">
+  <div class="split">
+   <div><div class="kicker">1 · The ops console</div><h2>One screen shows who is leaving, why, and what to offer</h2></div>
+   <div><p class="lede" style="margin-top:0">Running on the real 1,000-driver dataset. Pick a driver in the chart, or let the profile rotate live, the way it will refresh with streaming trip data.</p>
+   <div class="ctl" style="margin-top:14px"><a class="btnlink" href="../dashboard.html">Open the live dashboard</a><button class="chip" id="auto">Pause rotation</button></div></div>
+  </div>
+  <div class="browser rise">
+   <div class="bar"><i></i><i></i><i></i><span class="url">driveros.ai / console / overview</span><span class="live">Live</span></div>
+   <div class="kpis">
+    <div class="kpi"><span>Churned (14+ days idle)</span><b class="num coral" data-to="147">147</b></div>
+    <div class="kpi"><span>Near the 14-day line</span><b class="num gold" data-to="59">59</b></div>
+    <div class="kpi"><span>In the action queue</span><b class="num" data-to="300">300</b></div>
+    <div class="kpi"><span>Past bonuses that lost money</span><b class="num coral"><span data-to="185">185</span> of 291</b></div>
+   </div>
+   <div class="console">
+    <div class="panel"><h3>Trips fell for most drivers this week</h3><div class="s">12 example drivers from the first 50-driver sample</div><div class="s">Previous 7 days <span style="color:var(--mute)">●</span> to last 7 days <span class="coral">●</span>, biggest drops first</div><div class="dumb" id="dumb"></div></div>
+    <div class="panel prof" id="prof"></div>
+   </div>
+  </div>
+  <div class="feat">
+   <div class="card rise"><h3>Risk you can act on</h3><p>Churn score from trip drop and days idle, ranked by the profit at stake, not by headcount.</p></div>
+   <div class="card rise"><h3>Segments that explain</h3><p>Journey style × inactivity × pain point, so ops sees the reason behind every number.</p></div>
+   <div class="card rise"><h3>Approve with one click</h3><p>Every offer comes pre-checked against the driver's own monthly profit. Ops only signs off.</p></div>
+  </div>
+ </div>
+</section>
+
+<!-- OFFER -->
+<section class="band" id="offer">
+ <div class="wrap">
+  <div class="split">
+   <div><div class="kicker">2 · What the driver sees</div><h2>Not a campaign. One offer, built for one driver.</h2></div>
+   <div><p class="lede" style="margin-top:0">The same driver you picked above now gets their offer inside the driver app. Switch drivers to see the offer change with their problem.</p>
+   <div class="ctl" id="who" style="margin-top:14px"></div></div>
+  </div>
+  <div class="offer">
+   <div class="anno">
+    <div class="card rise"><h3>Why this driver</h3><p id="a-why"></p></div>
+    <div class="card rise"><h3>Why this offer</h3><p id="a-fit"></p></div>
+   </div>
+   <div class="phone rise"><div class="screen">
+    <div class="notch"></div>
+    <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+    <div class="push" id="push"><div class="ic">D</div><div><b>An offer picked for you</b><br><span id="p-txt"></span></div></div>
+    <div class="ahead"><b>Hi, <span id="p-name"></span></b><span class="online">● Online</span></div>
+    <div class="earn"><div><span>This week</span><b id="p-earn"></b></div><div style="text-align:right"><span>Trips</span><b id="p-trips"></b></div></div>
+    <div class="ocard" id="ocard">
+     <div class="for">For you · valid 7 days</div>
+     <div class="ttl" id="o-ttl"></div>
+     <div class="why" id="o-why"></div>
+     <div class="prog"><div class="tr"><i id="o-bar"></i></div><span id="o-prog"></span></div>
+     <div class="cta" id="o-cta" role="button" tabindex="0">Activate offer</div>
+     <div class="exp"><span id="o-val"></span><span>Terms</span></div>
+    </div>
+    <div class="mini"><div><span>Peak hours in your zone</span><b>7 to 10 AM</b></div><div><span>Demand near you now</span><b style="color:#0c7a52">High</b></div></div>
+    <div class="tabbar"><span class="on">Home</span><span>Trips</span><span>Income</span><span>Offers</span><span>Profile</span></div>
+   </div></div>
+   <div class="anno">
+    <div class="card rise"><h3>Business guard, hidden from the driver</h3>
+     <div class="gauge"><i id="g-bar"></i></div>
+     <div class="gl"><span>Offer cost <b class="mint" id="g-cost"></b></span><span>Monthly profit <b id="g-con"></b></span></div>
+     <div class="chk" id="g-chk"></div></div>
+    <div class="card rise"><h3>Ops sees the same card</h3><p>Approved in the console, delivered by push and in-app card, tracked until the driver completes or the offer expires.</p></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<!-- IMPACT -->
+<section class="band" id="impact">
+ <div class="wrap">
+  <div class="split">
+   <div><div class="kicker">3 · Business impact</div><h2>More profit, less churn, lighter operations, and never a losing offer</h2></div>
+   <div><p class="lede" style="margin-top:0">Scenario for the full fleet. Move the assumptions to see the result update. <span class="est">Estimates for discussion</span></p></div>
+  </div>
+  <div class="wins">
+   <div class="win big rise"><span class="est" style="align-self:start">Guaranteed by design</span><b class="num mint">0 loss</b><h3>Every offer costs less than the driver's monthly profit</h3><p>Fuel, parts, Carfix, commission or bonus: each venture's cost is checked against that driver's own average contribution before it is sent.</p></div>
+   <div class="win rise"><b class="num" id="w-profit"></b><h3>Profit protected per month</h3><p>Commission kept from drivers who would have churned, minus the offer cost.</p></div>
+   <div class="win rise"><b class="num coral" id="w-churn"></b><h3>Lower monthly churn</h3><p>Extra drivers kept by matching the offer to the pain point instead of a flat bonus.</p></div>
+   <div class="win rise"><b class="num sky" id="w-hr"></b><h3>Ops hours freed per month</h3><p>Triage, offer choice and costing are automatic. Agents handle only exceptions and repair calls.</p></div>
+  </div>
+  <div class="calc">
+   <div class="card sl">
+    <div><label for="s-risk">Drivers at risk each month <b id="v-risk"></b></label><input type="range" id="s-risk" min="4" max="20" value="10"></div>
+    <div><label for="s-save">Extra save rate from targeted offers <b id="v-save"></b></label><input type="range" id="s-save" min="2" max="25" value="10"></div>
+    <div><label for="s-con">Avg monthly profit per driver <b id="v-con"></b></label><input type="range" id="s-con" min="1000" max="4000" step="100" value="2400"></div>
+    <div><label for="s-cost">Avg offer cost <b id="v-cost"></b></label><input type="range" id="s-cost" min="50" max="400" step="10" value="180"></div>
+    <p style="font-size:13px;color:var(--mute)">Base: 3.5M active drivers. 2.4M T average monthly profit comes from the sample (15% commission). Ops time assumes 6 minutes of manual work per at-risk driver today and 85% handled automatically.</p>
+   </div>
+   <div class="card">
+    <h3>The guard, driver by driver</h3>
+    <p style="font-size:14px;color:var(--mute);margin-top:4px">Recommended offer cost against each driver's monthly profit, real sample drivers in the queue.</p>
+    <div class="guardviz" id="gviz"></div>
+    <div class="legend"><span><i style="background:#2a4366"></i>Monthly profit to Snapp</span><span><i style="background:var(--mint)"></i>Offer cost</span></div>
+    <p style="font-size:14px;margin-top:14px">In the real data, <b class="coral">185 of 291 paid incentives cost more than that driver's 30-day commission</b> to Snapp: 606M T paid against 425M T earned. The guard blocks exactly these offers.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<!-- AI -->
+<section class="band" id="ai">
+ <div class="wrap">
+  <div class="split">
+   <div><div class="kicker">4 · Where AI does the work</div><h2>AI builds it, runs it, and keeps it learning</h2></div>
+   <div><p class="lede" style="margin-top:0">One loop, running every day instead of every quarter. Click a stage, or watch it turn.</p></div>
+  </div>
+  <div class="ai">
+   <div class="loop" id="loop">
+    <div class="orb"></div><div class="spin"><i></i></div>
+    <div class="core">AI<br>engine</div>
+   </div>
+   <div class="card aid fade" id="aid"></div>
+  </div>
+  <div class="rfm">
+   <div class="rise"><b>R</b> <span class="sky">Recency</span><p>Days since the last completed trip. Re-scored daily, so a driver moves from Active to Near churn the day it happens.</p></div>
+   <div class="rise"><b>F</b> <span class="sky">Frequency</span><p>Trips per week against the driver's own normal, not a fleet average. A pro and a part-timer are judged fairly.</p></div>
+   <div class="rise"><b>M</b> <span class="sky">Monetary</span><p>Monthly profit to Snapp. It ranks the queue and sets the ceiling on what any offer may cost.</p></div>
+  </div>
+ </div>
+</section>
+
+<!-- FLOW -->
+<section class="band" id="flow">
+ <div class="wrap">
+  <div class="kicker">5 · From 0 to 100</div>
+  <h2>What happens, step by step, and what each step gives Snapp</h2>
+  <div class="track" id="track"><div class="rail"></div><div class="fill" id="fill"></div><div class="car" id="car">0</div></div>
+  <div class="steps" id="steps"></div>
+  <div class="close">
+   <div class="card"><h3>Roadmap after the hackathon</h3><ol>
+    <li><b>Week 1 to 2:</b> validate offer costs and retention effects with operations, connect live tickets and the journey timeline.</li>
+    <li><b>Month 1:</b> pilot in one city with a control group, ops approving every offer.</li>
+    <li><b>Month 2 to 3:</b> auto-approve offers that pass the guard, agents keep exceptions.</li>
+    <li><b>Month 4+:</b> roll out fleet-wide and add partner ventures to the catalog.</li>
+   </ol></div>
+   <div class="card" style="background:linear-gradient(160deg,#134a3c,#0f2a3a);border-color:#3fd19c66"><h3>The ask</h3><p style="color:var(--mute);margin-top:8px">One city, one month, one control group. If kept drivers × profit beats offer cost, we scale. The guard means the pilot itself cannot lose money.</p><a class="btnlink" style="margin-top:16px" href="../dashboard.html">See the working console</a></div>
+  </div>
+  <p class="foot">Real data: 1,000-driver dataset (147 churned, 59 near the 14-day line, 300 in the queue; 185 of 291 paid incentives above 30-day commission). Driver rows shown in the console come from the earlier 50-driver sample. Demo values: pain points, zones and tenure in the profiles. Fleet-wide figures, save rates, offer costs and ops hours are estimates for discussion, not results. Money in Toman; k = thousand, M = million, B = billion.</p>
+ </div>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- real sample rows (id, prev7, last7, days idle, earnings 7d k T, risk) ----------
+const ROWS=`D013,44,40,5,4000,High
+D021,42,37,6,4662,High
+D019,46,25,10,3450,High
+D016,39,17,10,1836,High
+D005,49,26,3,3562,Medium
+D035,34,25,10,3175,High
+D036,48,28,1,3108,Medium
+D049,41,31,7,3317,High
+D028,47,6,10,708,High
+D025,50,0,10,0,High
+D027,44,0,4,0,High
+D048,49,0,1,0,High`.split('\n').map(r=>{const [id,p,t,dsl,e,risk]=r.split(',');const fare=+t?e/t:130;return {id,p:+p,t:+t,dsl:+dsl,e:+e,risk,fare,con:fare*p*4.3*.15}});
+ROWS.sort((a,b)=>(b.p-b.t)-(a.p-a.t));
+
+// four showcase drivers: real numbers, demo pain point and offer
+const SHOW={
+ D019:{name:'Reza',style:'Pro full-time',zone:'West Tehran',pain:'Fuel cost',src:'support ticket',hist:[44,47,45,48,43,46,46,25],
+  offer:'Complete 15 trips, get a fuel quota top-up',why:'You told us fuel costs are hurting your week.',goal:15,cost:260,type:'Fuel quota top-up',venture:'Fuel partner'},
+ D016:{name:'Mehdi',style:'Regular',zone:'East Tehran',pain:'Car breakdown',src:'support ticket',hist:[36,40,38,41,37,39,39,17],
+  offer:'Half-price Carfix service this week, and an agent calls you today',why:'Your trips stopped after you reported a car problem.',goal:1,cost:155,type:'Carfix discount + timely call',venture:'Carfix'},
+ D035:{name:'Sara',style:'Regular',zone:'North Tehran',pain:'Time constraints',src:'trip pattern',hist:[33,35,31,36,34,32,34,25],
+  offer:'Finish 20 trips in 7 days, get a 176k Toman bonus',why:'A target set from your own normal week, not the fleet\'s.',goal:20,cost:176,type:'Reachable bonus',venture:'Snapp'},
+ D005:{name:'Ali',style:'Pro full-time',zone:'Central Tehran',pain:'Low fares',src:'trip pattern',hist:[50,48,51,47,49,52,49,26],
+  offer:'No commission on peak-hour trips in Central Tehran for 3 days',why:'Your earnings per hour fell, so we give back the commission when it matters most.',goal:12,cost:247,type:'Commission exemption',venture:'Snapp'}
+};
+const IDS=Object.keys(SHOW);
+let cur='D019',auto=true,timer=null;
+const byId=Object.fromEntries(ROWS.map(r=>[r.id,r]));
+
+// ---------- hero field ----------
+{
+ const el=$('#field');const N=60;let s=7;const R=()=>(s=s*16807%2147483647)/2147483647;
+ const dots=[];for(let i=0;i<N;i++){const a=R()*Math.PI*2,r=Math.sqrt(R())*0.36;dots.push({a,r,risk:R()<.22})}
+ let t0=performance.now(),raf=null;
+ const draw=(now)=>{const W=el.clientWidth,H=el.clientHeight;if(W<50){raf=requestAnimationFrame(draw);return}
+  const cx=W/2,cy=H/2,S=Math.min(W,H),t=(now-t0)/1000;let g=`<circle cx="${cx}" cy="${cy}" r="${S*.40}" fill="none" stroke="#24395a" stroke-dasharray="4 8"/><circle cx="${cx}" cy="${cy}" r="${S*.47}" fill="none" stroke="#ff7a5944" stroke-dasharray="2 10"/>`;
+  g+=`<text x="${cx}" y="${cy-S*.47-8}" text-anchor="middle" fill="#ff7a59" font-size="13" font-family="Inter">14-day churn line</text>`;
+  dots.forEach((d,i)=>{let r=d.r,c='#8fd3ff',op=.85;
+   if(d.risk){const ph=((t*.18+i*.13)%1);const out=ph<.55?ph/.55:1-(ph-.55)/.45;r=d.r+out*(.45-d.r);c=ph<.55?'#ff7a59':'#3fd19c';op=1;
+    if(ph>=.55)g+=`<line x1="${cx+Math.cos(d.a)*r*S}" y1="${cy+Math.sin(d.a)*r*S}" x2="${cx}" y2="${cy}" stroke="#3fd19c" stroke-opacity="${.5*(1-out)}" />`}
+   const x=cx+Math.cos(d.a+t*.04)*r*S,y=cy+Math.sin(d.a+t*.04)*r*S;
+   g+=`<circle cx="${x}" cy="${y}" r="${d.risk?6:4}" fill="${c}" opacity="${op}"/>`});
+  g+=`<circle cx="${cx}" cy="${cy}" r="${S*.09}" fill="#3fd19c"/><text x="${cx}" y="${cy+6}" text-anchor="middle" fill="#0b1626" font-size="${Math.max(14,S*.04)}" font-weight="700" font-family="Outfit">Snapp</text>`;
+  el.innerHTML=`<svg>${g}</svg>`;if(!RM)raf=requestAnimationFrame(draw)};
+ raf=requestAnimationFrame(draw);
+ const fro=new ResizeObserver(()=>{if(RM)draw(performance.now())});fro.observe(el);
+}
+
+// ---------- console ----------
+function drawDumb(){
+ const mx=52;
+ $('#dumb').innerHTML=ROWS.map(r=>`<div class="dr ${r.id===cur?'sel':''}" data-id="${r.id}"><span>${r.id}</span><div class="t"><span class="ln" style="left:${r.t/mx*100}%;width:${(r.p-r.t)/mx*100}%"></span><span class="a" style="left:${r.p/mx*100}%"></span><span class="b" style="left:${r.t/mx*100}%"></span></div><span class="p">-${Math.round((1-r.t/r.p)*100)}%</span></div>`).join('');
+ document.querySelectorAll('.dr').forEach(e=>e.onclick=()=>{const id=e.dataset.id;if(SHOW[id]){stopAuto();pick(id)}else{stopAuto();pickPlain(id)}});
+}
+function ring(score,col){const C=2*Math.PI*30;return `<div class="ring"><svg viewBox="0 0 74 74"><circle cx="37" cy="37" r="30" fill="none" stroke="#24395a" stroke-width="7"/><circle cx="37" cy="37" r="30" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-score)}" style="transition:stroke-dashoffset 1s"/></svg><b>${score.toFixed(2)}</b></div>`}
+const score=r=>Math.min(1,.55*Math.max(0,1-r.t/r.p)+.45*Math.min(r.dsl,14)/14);
+function profileHTML(r,sh){
+ const sc=score(r),tg=r.risk==='High'?'h':'m';
+ const hist=sh?sh.hist:[r.p,r.p,r.p,r.p,r.p,r.p,r.p,r.t];const mx=Math.max(...hist);
+ return `<div class="fade"><div class="top"><div><div class="id">${r.id}${sh?` · ${sh.name}`:''}</div><div style="margin-top:4px"><span class="tag ${tg}">${r.risk} risk</span> <span style="font-size:13px;color:var(--mute)">${sh?`${sh.style} · ${sh.zone}`:'Sample driver'}</span></div></div>${ring(sc,r.risk==='High'?'#ff7a59':'#f5c451')}</div>
+ <div class="facts"><div><b>${r.t} / ${r.p}</b><span>Trips, last vs previous week</span></div><div><b>${r.dsl} days</b><span>Since last trip</span></div><div><b>${fmt(r.e)}k T</b><span>Earnings last 7 days</span></div><div><b class="mint">${fmt(r.con)}k T</b><span>Monthly profit to Snapp</span></div></div>
+ <div style="font-size:13px;color:var(--mute)">Trips per week, last 8 weeks${sh?' (weeks 1 to 6 demo)':''}</div>
+ <div class="weeks">${hist.map((v,i)=>`<i class="${i===7?'now':i===6?'prev':''}" style="height:${v/mx*100}%"></i>`).join('')}</div>
+ ${sh?`<div class="rec"><b>Recommended:</b> ${sh.type} · pain point <b>${sh.pain}</b> (${sh.src}, demo)<div class="g"><span>✓ ${sh.cost}k T ≤ ${fmt(r.con)}k T monthly profit</span><span>✓ expected value above cost</span></div></div>`:`<div class="rec">Pick one of the highlighted drivers (D019, D016, D035, D005) to see a full offer.</div>`}</div>`;
+}
+function pickPlain(id){cur=id;drawDumb();$('#prof').innerHTML=profileHTML(byId[id],null)}
+function pick(id){cur=id;drawDumb();$('#prof').innerHTML=profileHTML(byId[id],SHOW[id]);renderPhone();renderWho()}
+function stopAuto(){auto=false;clearInterval(timer);$('#auto').textContent='Resume rotation'}
+function startAuto(){auto=true;$('#auto').textContent='Pause rotation';clearInterval(timer);timer=setInterval(()=>{const i=IDS.indexOf(cur);pick(IDS[(i+1)%IDS.length])},6000)}
+$('#auto').onclick=()=>auto?stopAuto():startAuto();
+
+// ---------- phone ----------
+function renderWho(){$('#who').innerHTML=IDS.map(id=>`<button class="chip ${id===cur?'on':''}" data-id="${id}">${SHOW[id].name} · ${SHOW[id].pain}</button>`).join('');document.querySelectorAll('#who .chip').forEach(b=>b.onclick=()=>{stopAuto();pick(b.dataset.id)})}
+function renderPhone(){
+ const id=SHOW[cur]?cur:'D019',r=byId[id],sh=SHOW[id];
+ $('#p-name').textContent=sh.name;$('#p-earn').textContent=fmt(r.e)+'k T';$('#p-trips').textContent=r.t;
+ $('#o-ttl').textContent=sh.offer;$('#o-why').textContent=sh.why;$('#p-txt').textContent=sh.type;
+ const done=Math.round(sh.goal*.4);$('#o-prog').textContent=sh.goal>1?`${done} of ${sh.goal} trips`:'Book a slot';
+ const bar=$('#o-bar');bar.style.width='0';setTimeout(()=>bar.style.width=(sh.goal>1?done/sh.goal*100:0)+'%',60);
+ $('#o-val').textContent=`Worth about ${sh.cost}k Toman`;
+ const cta=$('#o-cta');cta.textContent='Activate offer';cta.classList.remove('done');
+ const push=$('#push');push.classList.remove('show');setTimeout(()=>push.classList.add('show'),300);setTimeout(()=>push.classList.remove('show'),3600);
+ $('#ocard').classList.remove('fade');void $('#ocard').offsetWidth;$('#ocard').classList.add('fade');
+ $('#a-why').innerHTML=`${id} · ${sh.style}. Trips fell from ${r.p} to ${r.t} this week and the last trip was ${r.dsl} days ago. Churn score ${score(r).toFixed(2)}.`;
+ $('#a-fit').innerHTML=`Main pain point: <b>${sh.pain}</b>, from ${sh.src} (demo). The ${sh.type.toLowerCase()} answers it directly${sh.venture!=='Snapp'?`, funded with ${sh.venture}`:''}.`;
+ $('#g-bar').style.width=Math.max(2,sh.cost/r.con*100)+'%';
+ $('#g-cost').textContent=sh.cost+'k T';$('#g-con').textContent=fmt(r.con)+'k T';
+ $('#g-chk').innerHTML=`<span>Cost is ${Math.round(sh.cost/r.con*100)}% of this driver's monthly profit</span><span>Expected value is higher than cost</span><span>No other offer fits the pain point better</span>`;
+}
+$('#o-cta').onclick=()=>{const c=$('#o-cta');c.textContent='Activated ✓ Good luck this week';c.classList.add('done')};
+$('#o-cta').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#o-cta').click()}};
+
+// ---------- impact ----------
+const FLEET=3.5e6;
+function impact(){
+ const risk=+$('#s-risk').value,save=+$('#s-save').value,con=+$('#s-con').value,cost=+$('#s-cost').value;
+ $('#v-risk').textContent=risk+'%';$('#v-save').textContent=save+'%';$('#v-con').textContent=(con/1000).toFixed(1)+'M T';$('#v-cost').textContent=cost+'k T';
+ const atRisk=FLEET*risk/100,kept=atRisk*save/100;
+ const profit=(kept*con-atRisk*0.6*cost)/1e6; // offers sent to 60% of at-risk drivers, k T → B T
+ const hrs=atRisk*0.85*0.1;
+ $('#w-profit').textContent=(profit>0?'+':'')+fmt(profit)+'B T';
+ $('#w-churn').innerHTML='-'+fmt(kept/1000)+'k drivers';
+ $('#w-hr').textContent=fmt(hrs/1000)+'k hours';
+}
+['#s-risk','#s-save','#s-con','#s-cost'].forEach(s=>$(s).oninput=impact);
+function drawGuard(){
+ const rows=IDS.map(id=>({id,con:byId[id].con,cost:SHOW[id].cost})).concat([{id:'D021',con:byId.D021.con,cost:210},{id:'D049',con:byId.D049.con,cost:140}]);
+ const mx=Math.max(...rows.map(r=>r.con));
+ $('#gviz').innerHTML=rows.map(r=>`<div class="gv"><span>${r.id}</span><div class="t"><span class="c" style="width:${r.con/mx*100}%"></span><span class="o" data-w="${r.cost/mx*100}" style="width:${r.cost/mx*100}%"></span></div><span class="v">${r.cost}k / ${fmt(r.con)}k</span></div>`).join('');
+}
+
+// ---------- AI loop ----------
+const AI=[
+ {k:'Build',s:'console & service',h:'Built the dashboard and service with AI',l:['Data model, churn score and business guard written with AI in hours, not sprints','Console, driver profile and offer cards generated and iterated live with the team','Same code becomes the service behind the driver app'],a:['Weeks of a dev squad','Hackathon days, 4 people']},
+ {k:'Maintain',s:'keeps it healthy',h:'Maintains itself and the data',l:['Flags broken or contradictory data before it reaches a score','Updates the offer catalog when a venture changes price','Explains every change in plain language for ops'],a:['Manual QA and reports','Automatic checks, every run']},
+ {k:'Segment',s:'agile RFM',h:'Agile RFM, re-cut every day',l:['Recency, frequency and monetary value recomputed daily per driver','New segments appear when behaviour shifts, no quarterly re-study','Pain points read from tickets and trip patterns'],a:['Quarterly segments','Daily, per driver']},
+ {k:'Offer',s:'live, per driver',h:'Picks a live offer for each driver',l:['Matches the pain point to the venture that answers it: fuel, parts, Carfix, commission, bonus','Costs every option against that driver\'s monthly profit','Sends the best passing offer to the app, or to an agent if it needs a call'],a:['One campaign for all','One offer per driver']},
+ {k:'Learn',s:'live data loop',h:'Learns from every outcome',l:['Tracks who activated, who completed, who stayed past 14 days','Feeds results back into the score and the retention lift per offer','Keeps profiles and dashboards live as trips stream in'],a:['Post-campaign report','Live feedback']}
+];
+let ai=0,aiTimer=null;
+function renderLoop(){
+ const L=$('#loop');L.querySelectorAll('.node').forEach(n=>n.remove());
+ AI.forEach((x,i)=>{const a=-Math.PI/2+i*2*Math.PI/AI.length,n=document.createElement('div');n.className='node'+(i===ai?' on':'');n.style.left=(50+Math.cos(a)*36)+'%';n.style.top=(50+Math.sin(a)*36)+'%';n.innerHTML=`<b>${x.k}</b><span>${x.s}</span>`;n.onclick=()=>{ai=i;clearInterval(aiTimer);renderLoop()};L.appendChild(n)});
+ const x=AI[ai];const d=$('#aid');d.classList.remove('fade');void d.offsetWidth;d.classList.add('fade');
+ d.innerHTML=`<span class="kicker">Stage ${ai+1} of 5</span><h3>${x.h}</h3><ul>${x.l.map(t=>`<li>${t}</li>`).join('')}</ul><div class="vs"><div><span>Before</span>${x.a[0]}</div><div><span>With DriverOS AI</span><b class="mint">${x.a[1]}</b></div></div>`;
+}
+function aiAuto(){clearInterval(aiTimer);aiTimer=setInterval(()=>{ai=(ai+1)%AI.length;renderLoop()},5000)}
+
+// ---------- flow ----------
+const FLOW=[
+ {p:0,h:'Data in',t:'Trips, earnings, tickets, incentives and journey events stream in for every driver.',g:'One live record per driver'},
+ {p:20,h:'Risk detected',t:'Churn score from trip drop and days idle. Drivers at 7+ days are flagged before the 14-day line.',g:'Early warning, a week ahead'},
+ {p:40,h:'Segmented',t:'Agile RFM plus journey style and pain point place each driver in a segment with a reason.',g:'Ops sees why, not just who'},
+ {p:60,h:'Offer built',t:'AI matches the pain point to a venture offer and costs it against the driver\'s monthly profit.',g:'No offer can lose money'},
+ {p:80,h:'Delivered',t:'Ops approves in one click, or it auto-sends. The driver sees a personal card and push.',g:'Fewer agent hours per case'},
+ {p:100,h:'Kept & learned',t:'Completion and 14-day retention flow back to the score and the catalog.',g:'Lower churn, more profit, every month'}
+];
+$('#steps').innerHTML=FLOW.map((f,i)=>`<div class="step rise" data-i="${i}"><div class="n">${f.p}</div><h3>${f.h}</h3><p>${f.t}</p><div class="got">${f.g}</div></div>`).join('');
+$('#track').insertAdjacentHTML('beforeend',FLOW.map((f,i)=>`<span class="pc" style="left:${f.p}%">${f.p}</span><span class="st" data-i="${i}" style="left:${f.p}%"></span>`).join(''));
+let fp=0,fraf=null,flast=0;
+function flowTick(now){if(!flast)flast=now;fp+=(now-flast)/120;flast=now;if(fp>112)fp=0;const v=Math.min(100,fp);
+ $('#fill').style.width=v+'%';const car=$('#car');car.style.left=v+'%';car.textContent=Math.round(v);
+ const act=FLOW.reduce((a,f,i)=>v>=f.p?i:a,0);
+ document.querySelectorAll('.track .st').forEach(s=>s.classList.toggle('on',+s.dataset.i<=act));
+ document.querySelectorAll('.step').forEach(s=>s.classList.toggle('on',+s.dataset.i===act));
+ fraf=requestAnimationFrame(flowTick)}
+
+// ---------- counters & section entrance ----------
+function count(el){const to=+el.dataset.to,dec=+(el.dataset.dec||0),suf=el.dataset.suf||'';if(RM){return}let st=null;const f=now=>{if(!st)st=now;const k=Math.min(1,(now-st)/1200),e=1-Math.pow(1-k,3);el.textContent=(to*e).toFixed(dec)+suf;if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
+const bands=[...document.querySelectorAll('.band')];
+const io=new IntersectionObserver(es=>es.forEach(e=>{
+ const b=e.target;
+ if(e.isIntersecting){b.classList.remove('in');void b.offsetWidth;b.classList.add('in');b.querySelectorAll('[data-to]').forEach(count);
+  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+b.id));
+  if(b.id==='flow'&&!fraf&&!RM){flast=0;fp=0;fraf=requestAnimationFrame(flowTick)}
+  if(b.id==='ai'&&!RM)aiAuto();
+  if(b.id==='offer')renderPhone();
+  if(b.id==='impact')document.querySelectorAll('.gv .o').forEach(o=>{o.style.width='0';setTimeout(()=>o.style.width=o.dataset.w+'%',80)});
+ }else{if(b.id==='flow'&&fraf){cancelAnimationFrame(fraf);fraf=null}if(b.id==='ai')clearInterval(aiTimer)}
+}),{threshold:.35});
+bands.forEach(b=>io.observe(b));
+
+// ---------- keyboard and pager ----------
+const curIdx=()=>{let k=0;bands.forEach((b,i)=>{if(b.getBoundingClientRect().top<innerHeight*.4)k=i});return k};
+const go=d=>{const i=Math.max(0,Math.min(bands.length-1,curIdx()+d));bands[i].scrollIntoView({behavior:RM?'auto':'smooth'})};
+$('#prev').onclick=()=>go(-1);$('#next').onclick=()=>go(1);
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(['ArrowDown','PageDown','ArrowRight'].includes(e.key)){e.preventDefault();go(1)}if(['ArrowUp','PageUp','ArrowLeft'].includes(e.key)){e.preventDefault();go(-1)}});
+
+// ---------- boot ----------
+
+drawGuard();impact();renderLoop();pick('D019');if(!RM)startAuto();else stopAuto();
+if(RM){$('#fill').style.width='100%';$('#car').style.left='100%';$('#car').textContent='100';document.querySelectorAll('.track .st').forEach(s=>s.classList.add('on'))}
+}
+</script>
+
+</html>

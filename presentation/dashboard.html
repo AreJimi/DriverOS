@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DriverOS AI Console</title>
+<link href="assets/fonts/fonts-f9b97e95.css" rel="stylesheet">
+<style>
+/* DriverOS AI console v3: Snapp Driver identity (green on near-black), same language as the pitch */
+:root{color-scheme:dark;--bg:#050807;--bg2:#08100c;--card:#0c1511;--card2:#111d17;--line:#1d3328;--ink:#f4fff8;--mute:#8fa99b;--g:#19e07a;--g2:#0b8f4c;--gbg:#0f2a1d;--y:#ffd23d;--ybg:#2c2610;--r:#ff4d3d;--rbg:#2e1410;--grey:#4d6358;--ph:#0a120e;--shadow:0 20px 60px #0008}
+@media(prefers-color-scheme:light){:root:not([data-theme=dark]){color-scheme:light;--bg:#f2f6f3;--bg2:#e8efea;--card:#fff;--card2:#f5f9f6;--line:#dbe5de;--ink:#0b1a12;--mute:#5a6f63;--g:#0aa858;--g2:#08804a;--gbg:#dff5e8;--y:#b98300;--ybg:#fff3cf;--r:#d8341f;--rbg:#fde6e2;--grey:#a9b8af;--ph:#08100c;--shadow:0 20px 60px #0b1a1222}}
+:root[data-theme=light]{color-scheme:light;--bg:#f2f6f3;--bg2:#e8efea;--card:#fff;--card2:#f5f9f6;--line:#dbe5de;--ink:#0b1a12;--mute:#5a6f63;--g:#0aa858;--g2:#08804a;--gbg:#dff5e8;--y:#b98300;--ybg:#fff3cf;--r:#d8341f;--rbg:#fde6e2;--grey:#a9b8af;--ph:#08100c;--shadow:0 20px 60px #0b1a1222}
+*{box-sizing:border-box;min-width:0}
+html{overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;line-height:1.15;letter-spacing:-.01em}
+h1{font:800 clamp(20px,2.2vw,28px)/1.15 Unbounded,Inter,sans-serif}
+h2{font:600 15px Inter,sans-serif}
+h3{font:600 12px Inter,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.08em}
+.mono{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;color:var(--ink)}
+a{color:inherit}
+.app{display:grid;grid-template-columns:76px minmax(0,1fr);min-height:100vh}
+.rail{position:sticky;top:0;height:100vh;background:var(--bg2);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:16px 0;gap:6px;z-index:6}
+.brand{width:44px;height:44px;border-radius:14px;background:var(--g);color:#04130b;display:grid;place-items:center;font:800 15px Unbounded,sans-serif;margin-bottom:14px}
+.rail a{width:62px;padding:9px 0 7px;border-radius:12px;text-decoration:none;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;position:relative}
+.rail a svg{width:22px;height:22px}
+.rail a:hover{background:var(--card);color:var(--ink)}
+.rail a.on{background:var(--gbg);color:var(--g)}
+.rail a .n{position:absolute;top:3px;right:6px;background:var(--r);color:#fff;font-size:10px;border-radius:9px;padding:0 5px;line-height:16px}
+.rail a .n:empty{display:none}
+.rail .sp{flex:1}
+.theme{background:none;border:1px solid var(--line);border-radius:10px;width:40px;height:40px;cursor:pointer;color:var(--mute)}
+.main{padding:0 clamp(16px,2.4vw,32px) 48px}
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);margin-bottom:20px;flex-wrap:wrap}
+.bar .t{flex:1;display:flex;align-items:center;gap:12px;min-width:200px}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--g);box-shadow:0 0 0 0 var(--g);animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 8px transparent}}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg button{background:none;border:0;border-radius:9px;padding:6px 12px;font-size:12px;font-weight:600;color:var(--mute);cursor:pointer;white-space:nowrap}
+.seg button.on{background:var(--g);color:#04130b}
+.find{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 10px;color:var(--mute)}
+.find input{background:none;border:0;outline:0;padding:8px 0;width:120px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.ch{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.ch p,.cap{margin:0;color:var(--mute);font-size:12px}
+.hero{margin-bottom:18px}
+.hero p{color:var(--mute);margin:8px 0 0;max-width:86ch}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.kpi{padding:16px;position:relative;overflow:hidden}
+.kpi .l{font-size:12px;color:var(--mute);font-weight:500}
+.kpi .v{font:700 clamp(22px,2.2vw,30px) 'JetBrains Mono',monospace;margin:4px 0 2px;white-space:nowrap;letter-spacing:-.03em}
+.kpi .d{font-size:12px;color:var(--mute)}
+.kpi.r .v{color:var(--r)}.kpi.y .v{color:var(--y)}.kpi.g .v{color:var(--g)}
+.kpi:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--line)}
+.kpi.r:before{background:var(--r)}.kpi.y:before{background:var(--y)}.kpi.g:before{background:var(--g)}
+.g2{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.stack{display:grid;gap:14px;align-content:start}
+.fig{position:relative;height:300px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font:11px Inter,sans-serif;fill:var(--mute)}
+.lg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:8px}
+.lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;padding:7px 10px;border-radius:9px;z-index:20;opacity:0;transition:opacity .12s;max-width:240px;line-height:1.4}
+.big{font:700 clamp(30px,3.4vw,46px) 'JetBrains Mono',monospace;letter-spacing:-.04em;line-height:1}
+.hb{display:grid;gap:9px}
+.hb .rw{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;margin-bottom:4px}
+.hb .rw b{font-family:'JetBrains Mono',monospace;font-weight:500}
+.track{height:8px;background:var(--card2);border-radius:5px;overflow:hidden;display:flex}
+.track i{display:block;height:100%}
+.tag{display:inline-flex;align-items:center;font-size:11px;font-weight:700;border-radius:20px;padding:2px 8px;white-space:nowrap;letter-spacing:.02em}
+.High,.Churned,.t-r{background:var(--rbg);color:var(--r)}.Medium,.Approaching-14d,.t-y{background:var(--ybg);color:var(--y)}.Low,.Active,.Reactivated,.t-g{background:var(--gbg);color:var(--g)}.Blocked{background:var(--card2);color:var(--mute)}
+.pass{color:var(--g)}.fail{color:var(--r)}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:6px 13px;cursor:pointer;font-size:12.5px;font-weight:600;color:var(--mute)}
+.chip.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn{border:0;border-radius:12px;padding:11px 18px;font-weight:700;cursor:pointer;min-height:44px}
+.btn.ap{background:var(--g);color:#04130b}.btn.de{background:var(--card2);color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.kbd{font:600 10px 'JetBrains Mono',monospace;border:1px solid currentColor;opacity:.6;border-radius:5px;padding:1px 5px;margin-left:8px}
+.fun{display:grid;gap:6px}
+.fun .st{display:grid;grid-template-columns:84px minmax(0,1fr) 44px;align-items:center;gap:10px;font-size:12.5px}
+.fun .st .track{height:20px;border-radius:6px}
+.split{display:grid;grid-template-columns:minmax(300px,370px) minmax(0,1fr);gap:14px;align-items:start}
+.qlist{position:sticky;top:84px;max-height:calc(100vh - 100px);display:flex;flex-direction:column;padding:0;overflow:hidden}
+.qhead{padding:14px 14px 10px;border-bottom:1px solid var(--line);display:grid;gap:10px}
+.qhead .chips{display:flex;gap:6px;flex-wrap:wrap}
+.qs{overflow-y:auto;flex:1}
+.qr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer;border-left:3px solid transparent}
+.qr:hover{background:var(--card2)}
+.qr.on{background:var(--gbg);border-left-color:var(--g)}
+.qr .id{font:700 13px 'JetBrains Mono',monospace}
+.qr .m{font-size:12px;color:var(--mute)}
+.qr .cd{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:11px;color:var(--mute)}
+.qr .cd .track{flex:1;height:5px}
+.qr .dn{font-size:11px;font-weight:700;white-space:nowrap}
+.pf{display:grid;gap:14px}
+.ph{display:flex;justify-content:space-between;gap:14px;align-items:start}
+.ph .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.facts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.facts div{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.facts b{display:block;font:700 18px 'JetBrains Mono',monospace;white-space:nowrap;letter-spacing:-.03em}
+.facts span{font-size:11.5px;color:var(--mute)}
+.ring{width:74px;height:74px;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--card2) 0);display:grid;place-items:center;flex:none}
+.ring b{width:58px;height:58px;border-radius:50%;background:var(--card);display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace}
+.decide{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:18px}
+.offers{display:grid;gap:8px;margin-top:10px}
+.of{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer;background:var(--card2)}
+.of.on{border-color:var(--g);box-shadow:0 0 0 1px var(--g) inset}
+.of.no .nm{opacity:.65}
+.of .dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center}
+.of.on .dot{border-color:var(--g)}.of.on .dot:after{content:"";width:8px;height:8px;border-radius:50%;background:var(--g)}
+.of .nm{font-weight:600;font-size:13px}.of .sb{font-size:11.5px;color:var(--mute)}
+.of .c{font:600 12px 'JetBrains Mono',monospace;text-align:right;white-space:nowrap}
+.guard{display:grid;gap:10px}
+.gb .rw{display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px}
+.gb .track{height:12px;border-radius:6px}
+.verdict{border-radius:12px;padding:10px 12px;font-weight:600;font-size:13px}
+.phone{width:min(250px,100%);margin:0 auto;background:var(--ph);border-radius:34px;padding:11px;border:2px solid #22382c;box-shadow:var(--shadow);color:#f4fff8}
+.phone .scr{background:linear-gradient(170deg,#0d1f16,#060b08);border-radius:24px;padding:16px 14px 14px;min-height:300px;display:flex;flex-direction:column;gap:10px}
+.phone .nt{display:flex;justify-content:space-between;font-size:10px;color:#8fa99b}
+.phone .pill{align-self:flex-start;background:#19e07a22;color:#19e07a;border-radius:20px;padding:3px 9px;font-size:10.5px;font-weight:700}
+.phone .tt{font:800 15px/1.3 Unbounded,sans-serif}
+.phone p{margin:0;font-size:12px;color:#b8cfc2}
+.phone .pg{height:6px;background:#ffffff14;border-radius:4px;overflow:hidden}.phone .pg i{display:block;height:100%;width:8%;background:#19e07a}
+.phone .cta{margin-top:auto;background:#19e07a;color:#04130b;border-radius:14px;text-align:center;padding:11px;font-weight:800;font-size:13px}
+.wk{display:flex;align-items:end;gap:6px;height:120px;margin-top:10px}
+.wk div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:end;height:100%;gap:3px;font-size:11px}
+.wk i{display:block;width:100%;border-radius:5px 5px 2px 2px;min-height:3px}
+.wk span{color:var(--mute);font-size:10px}
+.wf{display:grid;gap:7px;margin-top:10px}
+.wf .rw{display:grid;grid-template-columns:120px minmax(0,1fr) 92px;gap:10px;align-items:center;font-size:12.5px}
+.wf .rw b{font:500 12px 'JetBrains Mono',monospace;text-align:right}
+.wf .tr{height:14px;position:relative}
+.wf .tr i{position:absolute;top:0;height:100%;border-radius:4px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-weight:600;color:var(--mute);font-size:11.5px;text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n,th.n{text-align:right;font-family:'JetBrains Mono',monospace;font-size:12px;white-space:nowrap}
+tbody tr{cursor:pointer}tbody tr:hover td{background:var(--card2)}
+.scroll{overflow-x:auto}
+.tl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.tl li{display:grid;grid-template-columns:10px minmax(0,1fr);gap:10px;font-size:12.5px}
+.tl li:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c,var(--grey));margin-top:6px}
+.tl small{color:var(--mute)}
+.quote{direction:rtl;text-align:right;font-size:14px;background:var(--card2);border-radius:12px;padding:12px;border-right:3px solid var(--g)}
+.heat{display:grid;gap:4px;min-width:480px}
+.heat div{border-radius:8px;padding:9px 6px;font-size:12px}
+.heat .h{color:var(--mute);font-weight:600}
+.heat .c{text-align:center;font:700 15px 'JetBrains Mono',monospace;cursor:pointer}
+.heat .c:hover{outline:2px solid var(--g)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+select{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:13px}
+.ocards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.oc h2{margin-bottom:8px}.oc p{color:var(--mute);font-size:12.5px;margin:0 0 12px}
+.oc .st3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.oc .st3 div{background:var(--card2);border-radius:10px;padding:8px}
+.oc .st3 b{display:block;font:700 15px 'JetBrains Mono',monospace}
+.oc .st3 span{font-size:11px;color:var(--mute)}
+.tags2{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}
+.drawer{position:fixed;inset:0;background:#000a;z-index:10;display:flex;justify-content:flex-end}
+.dw{background:var(--bg);width:min(1000px,100%);height:100%;overflow-y:auto;padding:20px clamp(16px,2.4vw,28px) 40px;border-left:1px solid var(--line)}
+.x{background:var(--card2);border:1px solid var(--line);border-radius:12px;width:42px;height:42px;cursor:pointer;font-size:20px;flex:none}
+.empty{color:var(--mute);padding:14px 0;font-size:13px;margin:0}
+.note{font-size:11.5px;color:var(--mute);margin-top:24px;max-width:110ch;line-height:1.6}
+.log{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:8px;font-size:12.5px}
+.log li{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.load{padding:80px 0;color:var(--mute);font-family:'JetBrains Mono',monospace}
+.idl{font:700 12.5px 'JetBrains Mono',monospace;color:var(--g);text-decoration:none;cursor:pointer}
+.idl:hover{text-decoration:underline}
+.scale-note{font-size:12px;color:var(--y)!important;font-weight:600}
+.cta-q{display:block;text-align:center;text-decoration:none;margin-top:12px}
+@media(max-width:1100px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1300px){.facts{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1150px){.g3{grid-template-columns:1fr 1fr}.decide{grid-template-columns:1fr}}
+@media(max-width:900px){.app{grid-template-columns:1fr}.rail{position:fixed;bottom:0;top:auto;left:0;right:0;height:auto;flex-direction:row;justify-content:space-around;padding:6px 6px calc(6px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--line)}.brand,.rail .sp,.theme{display:none}.main{padding-bottom:90px}.g2,.g3,.split{grid-template-columns:1fr}.qlist{position:static;max-height:380px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.fig{height:260px!important}.ph h1{font-size:18px}}
+@media(max-width:600px){.bar .t{flex-basis:100%}.bar .live span{display:none}.find{flex:1}.find input{width:100%}}
+@media(max-width:520px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.find input{width:80px}.wf .rw{grid-template-columns:86px minmax(0,1fr) 78px}.bar .t{min-width:0}.ring{width:60px;height:60px}.ring b{width:46px;height:46px;font-size:15px}}
+</style>
+</head>
+<body>
+<div class="app">
+<nav class="rail" id="nav">
+  <div class="brand">D</div>
+  <a href="#command" data-v="command"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Command</a>
+  <a href="#queue" data-v="queue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h6"/><circle cx="18" cy="16" r="3"/></svg>Queue<span class="n" id="qn"></span></a>
+  <a href="#drivers" data-v="drivers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M16 4a4 4 0 010 8M22 21c0-3-1.5-5-4-6"/></svg>Drivers</a>
+  <a href="#offers" data-v="offers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Offers</a>
+  <div class="sp"></div>
+  <button class="theme" id="theme" aria-label="Switch light or dark">◐</button>
+</nav>
+<div class="main">
+  <header class="bar">
+    <div class="t"><h1 style="font-size:17px">DriverOS <span style="color:var(--g)">AI</span></h1><span class="live"><i></i><span id="sync">Loading</span></span></div>
+    <div class="seg" role="group" aria-label="Scale"><button data-s="1" class="on">Sample 1,000</button><button data-s="3000">Snapp 3M</button></div>
+    <label class="find"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="find" placeholder="Driver ID" inputmode="numeric" aria-label="Find driver by ID"></label>
+  </header>
+  <div id="view"><p class="load" id="load">Loading 1,000 drivers…</p></div>
+</div>
+</div>
+<div id="drawer"></div>
+<div class="tip" id="tip"></div>
+
+<script src="data.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const T=n=>{n=+n||0;const a=Math.abs(n);return a>=1e12?Math.round(n/1e9).toLocaleString('en-US')+'B':a>=1e9?(n/1e9).toFixed(a>=1e11?0:a>=1e10?1:2)+'B':a>=1e6?(n/1e6).toFixed(a>=1e8?0:1)+'M':a>=1e3?Math.round(n/1e3)+'k':String(Math.round(n))};
+const fmt=n=>Math.round(+n||0).toLocaleString('en-US');
+const lab=s=>esc(String(s??'').replace(/_/g,' ').replace(/^./,c=>c.toUpperCase()));
+const pct=(a,b)=>b?Math.round(a/b*100):0;
+const sum=(a,f)=>a.reduce((s,x)=>s+(f?f(x):x),0);
+let SC=1; // 1 = sample, 3000 = Snapp scale (assumption: the 1,000-driver sample stands for 3M active drivers)
+const S=n=>SC===1?fmt(n):T(n*SC);
+const ST=n=>T(n*SC);
+
+// Incentive catalog. Costs in Toman are planning assumptions; tags are the needs each one answers
+const OFFERS=[
+ {id:'comm_zone',name:'Commission-free peak hours',tags:['low_fare','earnings','earnings_drop','per_trip_bonus'],desc:'0% commission for 3 days on peak-hour trips (7 to 10 AM, 5 to 8 PM) in the driver\'s city zone.',cost:d=>d.fare*Math.min(12,d.wk7*0.35)*d.rate,card:d=>`No commission on peak-hour trips in ${d.city} for 3 days`},
+ {id:'comm_vol',name:'Commission-free after target',tags:['low_fare','earnings','per_trip_bonus'],desc:'Commission waived on every trip after a weekly target set from the driver\'s normal week.',cost:d=>d.fare*Math.max(0,d.wk7*0.4)*d.rate,card:d=>`Do ${d.tgt} trips this week, then keep 100% of every fare`},
+ {id:'bonus',name:'Reachable-target bonus',tags:['incentive_mismatch','ineffective_incentives','scheduling','cash','weekly_target'],desc:'Cash bonus for a target the driver can reach (60% of a normal week), in their preferred hours.',cost:d=>Math.min(300000,40000+d.wk7*4000),card:d=>`Finish ${d.tgt} trips in 7 days, get ${T(Math.min(300000,40000+d.wk7*4000))} Toman`},
+ {id:'fuel',name:'Fuel quota top-up',tags:['fuel','fuel_cost','fuel_discount'],desc:'Extra fuel quota credit after a reachable trip target, paid with the next settlement.',cost:()=>260000,card:d=>`Do ${d.tgt} trips, get a fuel quota top-up`},
+ {id:'parts',name:'Spare-parts discount',tags:['vehicle_wear','vehicle_issue'],desc:'20% off at partner parts shops, co-funded 50/50 with the partner.',cost:()=>150000,card:()=>'20% off spare parts at partner shops this month'},
+ {id:'carfix',name:'Carfix service discount',tags:['vehicle_wear','vehicle_issue'],desc:'Discounted service visit at Carfix; Snapp pays only its subsidy share.',cost:()=>120000,card:()=>'Discounted Carfix service, book this week'},
+ {id:'call',name:'Rescue call within 24h',tags:['support_issue','platform_issue','vehicle_issue','payout_issue','app_bug','account_block'],desc:'An ops agent calls within 24 hours to fix the open ticket or book a repair.',cost:()=>35000,card:()=>'An agent will call you today to get you back on the road'}
+];
+const SEGS=['Full-time','Part-time','Irregular','Low-activity','New'];
+const INACT=['Active 0-2d','Cooling 3-6d','Near churn 7-13d','Churned 14d+'];
+const SEV={high:3,medium:2,low:1};
+const RC={High:'var(--r)',Medium:'var(--y)',Low:'var(--g)'};
+const RK={Low:0,Medium:1,High:2};
+
+let D=[],byId={},QUEUE=[];
+function prep(d){
+  d.inact=d.last<=2?INACT[0]:d.last<=6?INACT[1]:d.last<=13?INACT[2]:INACT[3];
+  d.wk7=Math.max(d.r30,d.rp30)/4.3;
+  d.tgt=Math.max(3,Math.round(d.wk7*0.6));
+  d.contrib=Math.max(d.comm,d.rp30*d.fare*d.rate); // monthly commission at the driver's normal pace
+  const pains=[...d.pain].sort((a,b)=>(SEV[b[1]]-SEV[a[1]])||String(b[3]).localeCompare(String(a[3])));
+  d.need=pains[0]?pains[0][0]:d.why[0]?d.why[0][0]:null;
+  d.needSrc=pains[0]?pains[0][2]:d.why[0]?d.why[0][1]:null;
+  const openT=d.tix.filter(t=>t[2]!=='resolved').map(t=>t[0]);
+  d.needs=new Set([...d.pain.map(p=>p[0]),...d.why.map(w=>w[0]),...openT,d.pref].filter(Boolean));
+  d.lost=d.why.some(w=>w[0]==='another_job'||w[0]==='moved_city');
+  d.overpaid=d.cost>0&&d.cost>d.comm;
+  d.offers=OFFERS.map(f=>evalOffer(d,f)).filter(o=>o.cost>0).sort((a,b)=>(b.ok-a.ok)||(b.fit-a.fit)||(b.net-a.net));
+  d.best=d.offers[0];
+}
+function evalOffer(d,f){
+  const cost=Math.round(f.cost(d)/1000)*1000;
+  const fit=f.tags.filter(t=>d.needs.has(t)).length;
+  const lift=(0.10+0.12*Math.min(fit,2))*(d.lost?0.3:1);
+  const value=Math.round(d.score/100*lift*d.contrib);
+  const g1=cost<=d.contrib,g2=value>=cost;
+  return {f,cost,fit,lift,value,net:value-cost,g1,g2,ok:g1&&g2};
+}
+
+// decisions: shared db when available, this browser otherwise (same collection and shape as v2)
+let decisions={},db=null,me=null,mode='local',picked={};
+try{decisions=JSON.parse(localStorage.getItem('dos-dec2')||'{}')}catch(e){}
+const saveLocal=()=>{try{localStorage.setItem('dos-dec2',JSON.stringify(decisions))}catch(e){}};
+const curOffer=d=>{const dec=decisions[d.id];const id=dec?dec.offerId:picked[d.id]||d.best.f.id;return d.offers.find(x=>x.f.id===id)||d.best};
+async function decide(id,status){
+  const d=byId[id];if(!d||decisions[d.id])return;const o=curOffer(d);
+  if(status==='approved'&&!o.ok)return;
+  const rec={driver:d.id,offer:o.f.name,offerId:o.f.id,cost:o.cost,value:o.value,guard:o.ok,status,at:Date.now(),by:me||'local'};
+  decisions[d.id]=rec;saveLocal();
+  if(view==='queue'&&!location.hash.startsWith('#driver-')){const nx=nextOpen(d.id);if(nx)sel=String(nx.id)}
+  render();
+  if(db){try{await db.collection('decisions').doc(String(d.id)).set(rec)}catch(e){}}
+}
+async function undo(id){delete decisions[id];saveLocal();render();if(db){try{await db.collection('decisions').doc(String(id)).delete()}catch(e){}}}
+
+const tag=r=>`<span class="tag ${esc(r)}">${esc(r==='Approaching-14d'?'Near 14d':r)}</span>`;
+const idl=id=>`<a class="idl" href="#driver-${esc(id)}">${esc(id)}</a>`;
+const count=(arr,f)=>{const m={};arr.forEach(x=>{const k=f(x);if(k!=null)m[k]=(m[k]||0)+1});return Object.entries(m).sort((a,b)=>b[1]-a[1])};
+const hbars=(items,col,hl)=>{const mx=Math.max(...items.map(x=>x[1]),1);return `<div class="hb">${items.map(([k,n])=>`<div><div class="rw"><span>${lab(k)}</span><b>${S(n)}</b></div><div class="track"><i style="width:${n/mx*100}%;background:${hl&&hl.includes(k)?'var(--r)':col||'var(--g)'}"></i></div></div>`).join('')}</div>`};
+
+let view='command',sel=null,fil='Open',qSort='urgency',flt={seg:'All',inact:'All',need:'All',city:'All',risk:'All'},dShow=60;
+
+/* ---------------- COMMAND ---------------- */
+function command(){
+  const churned=D.filter(d=>d.cs==='Churned'),appr=D.filter(d=>d.cs==='Approaching-14d');
+  const paid=D.filter(d=>d.cost>0),over=paid.filter(d=>d.overpaid);
+  const spend=sum(paid,d=>d.cost),excess=sum(over,d=>d.cost-d.comm),commAll=sum(D,d=>d.comm);
+  const stake=sum(QUEUE,d=>d.contrib);
+  const dec=Object.values(decisions).filter(x=>byId[x.driver]),ap=dec.filter(x=>x.status==='approved');
+  const apCost=sum(ap,x=>x.cost),apVal=sum(ap,x=>x.value);
+  return `<div class="hero"><h1>${S(churned.length)} drivers gone, ${S(appr.length)} on the edge</h1>
+   <p>Churn means 14 days without a trip. ${S(QUEUE.length)} active drivers need a decision today, worth ${ST(stake)} Toman of monthly commission. Every offer here is priced against what that driver earns Snapp, so no offer loses money.</p>
+   ${SC>1?'<p class="scale-note">Snapp 3M view: each count and Toman figure is the 1,000-driver sample × 3,000. The scale-up is an assumption.</p>':''}</div>
+  <div class="kpis">
+   <div class="card kpi r"><div class="l">Churned, 14d+ idle</div><div class="v">${S(churned.length)}</div><div class="d">${pct(churned.length,D.length)}% of drivers</div></div>
+   <div class="card kpi y"><div class="l">Near the 14-day line</div><div class="v">${S(appr.length)}</div><div class="d">${ST(sum(appr,d=>d.contrib))} T/mo of commission at risk</div></div>
+   <div class="card kpi r"><div class="l">Offers that lost money</div><div class="v">${over.length}/${paid.length}</div><div class="d">${ST(excess)} T paid above commission</div></div>
+   <div class="card kpi"><div class="l">Incentive spend, 30d</div><div class="v">${ST(spend)}</div><div class="d">${pct(spend,commAll)}% of commission (${ST(commAll)} T)</div></div>
+   <div class="card kpi g"><div class="l">Approved here</div><div class="v">${T(apCost)}</div><div class="d">${ap.length?`${ap.length} offer${ap.length>1?'s':''} · ${(apVal/Math.max(apCost,1)).toFixed(1)}× expected return`:'No approvals yet'}</div></div>
+  </div>
+  <div class="g2">
+   <div class="card"><div class="ch"><h2>The 14-day line · one square per driver</h2><p>Click a square to open that driver</p></div><div class="fig" id="f-line" style="height:320px"></div>
+    <div class="lg"><span><i style="background:var(--g)"></i>Low risk</span><span><i style="background:var(--y)"></i>Medium</span><span><i style="background:var(--r)"></i>High</span><span><i style="background:var(--grey)"></i>Blocked</span><span><i style="background:var(--ybg);outline:1px dashed var(--y)"></i>Save window, 10-13 days</span></div></div>
+   <div class="stack">
+    <div class="card"><div class="ch"><h2>Where incentive money went</h2><p>30 days, by churn risk</p></div>${spendByRisk()}</div>
+    <div class="card"><div class="ch"><h2>Today's goal</h2><p>${mode==='shared'?'shared with everyone on this link':'saved in this browser'}</p></div>
+     ${goal('Near-14d drivers decided',dec.filter(x=>byId[x.driver].cs==='Approaching-14d').length,QUEUE.filter(d=>d.cs==='Approaching-14d').length)}
+     ${goal('Whole queue decided',dec.filter(x=>QUEUE.includes(byId[x.driver])).length,QUEUE.length)}
+     <a class="btn ap cta-q" href="#queue">Open the queue →</a></div>
+   </div>
+  </div>
+  <div class="g2">
+   <div class="card"><div class="ch"><h2>Money vs risk · who is worth saving</h2><p>Active drivers. Red ring: their last incentive cost more than their commission</p></div><div class="fig" id="f-scat" style="height:340px"></div>
+    <div class="lg"><span><i style="background:var(--g)"></i>Low risk</span><span><i style="background:var(--y)"></i>Medium</span><span><i style="background:var(--r)"></i>High</span><span><i style="background:none;border:2px solid var(--r);border-radius:50%"></i>Overpaid offer</span><span>Bigger dot = bigger incentive</span></div></div>
+   <div class="card"><div class="ch"><h2>Why drivers leave</h2><p>${D.filter(d=>d.why.length).length} recorded churn reasons</p></div>
+    ${hbars(count(D.flatMap(d=>d.why),w=>w[0]).slice(0,6),'var(--grey)',['ineffective_incentives'])}
+    <h3 style="margin:20px 0 10px">Offer funnel</h3>${funnel()}</div>
+  </div>
+  <div class="g3">
+   <div class="card"><div class="ch"><h2>What drivers complain about</h2><p>pain points</p></div>${hbars(count(D.flatMap(d=>d.pain),p=>p[0]).slice(0,7),'var(--grey)',['incentive_mismatch'])}</div>
+   <div class="card"><div class="ch"><h2>Support load</h2><p>12 months of tickets</p></div>${tickets()}</div>
+   <div class="card"><div class="ch"><h2>Decision log</h2><p>latest 8</p></div>${logList(dec)}</div>
+  </div>`;
+}
+const goal=(l,a,b)=>`<div class="hb" style="margin-bottom:10px"><div><div class="rw"><span>${l}</span><b>${a} / ${b}</b></div><div class="track" style="height:10px"><i style="width:${Math.min(100,b?a/b*100:0)}%;background:var(--g)"></i></div></div></div>`;
+function spendByRisk(){
+  const R=['Low','Medium','High'].map(r=>{const p=D.filter(d=>d.risk===r&&d.cost>0);return [r,sum(p,d=>d.cost),p.length]});
+  const tot=sum(R,x=>x[1]);
+  return `<div class="track" style="height:30px;border-radius:9px">${R.map(([r,v])=>`<i style="width:${v/tot*100}%;background:${RC[r]}" title="${r}: ${T(v)} T"></i>`).join('')}</div>
+   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px">${R.map(([r,v,n])=>`<div><div class="cap">${r} risk</div><div class="mono" style="font-size:22px;font-weight:700;color:${RC[r]}">${pct(v,tot)}%</div><div class="cap">${ST(v)} T · ${S(n)} paid</div></div>`).join('')}</div>
+   <p class="cap" style="margin-top:10px">Most of the money went to drivers who were not leaving.</p>`;
+}
+function funnel(){
+  const N=D.length,v=D.filter(d=>d.fun!=='NotViewed').length,a=D.filter(d=>d.fun==='Accepted'||d.fun==='Paid').length,p=D.filter(d=>d.fun==='Paid').length;
+  const st=[['Offered',N],['Viewed',v],['Accepted',a],['Completed',p]];
+  const sk=count(D.filter(d=>d.skip),d=>d.skip);
+  return `<div class="fun">${st.map(([k,n],i)=>`<div class="st"><span>${k}</span><div class="track"><i style="width:${n/N*100}%;background:color-mix(in srgb,var(--g) ${100-i*20}%,var(--card2))"></i></div><b class="mono" style="text-align:right">${pct(n,N)}%</b></div>`).join('')}</div>
+   <p class="cap" style="margin-top:10px">Top reason to skip: <b style="color:var(--ink)">${lab(sk[0][0]).toLowerCase()}</b> (${S(sk[0][1])} drivers), then ${lab(sk[1][0]).toLowerCase()} (${S(sk[1][1])}).</p>`;
+}
+function tickets(){
+  const all=D.flatMap(d=>d.tix),inc=all.filter(t=>t[0]==='incentive_question'||t[0]==='payout_issue'),open=all.filter(t=>t[2]!=='resolved');
+  return `<div style="display:flex;gap:22px;align-items:end;margin-bottom:14px;flex-wrap:wrap"><div><div class="big" style="color:var(--y)">${pct(inc.length,all.length)}%</div><div class="cap">about incentives or payouts</div></div><div><div class="mono" style="font-size:22px;font-weight:700">${S(all.length)}</div><div class="cap">tickets · ${pct(open.length,all.length)}% not resolved</div></div></div>
+   ${hbars(count(all,t=>t[0]),'var(--grey)',['incentive_question','payout_issue'])}`;
+}
+function logList(dec){
+  const log=[...dec].sort((a,b)=>b.at-a.at).slice(0,8);
+  return log.length?`<ul class="log">${log.map(x=>`<li>${idl(x.driver)} <span class="tag ${x.status==='approved'?'t-g':'t-r'}">${esc(x.status)}</span> <span>${esc(x.offer)}</span> <span class="mono cap">${T(x.cost)} T · ${new Date(+x.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${x.by&&x.by===me?' · you':''}</span></li>`).join('')}</ul>`:'<p class="empty">No decisions yet. Approve or decline offers in the queue.</p>';
+}
+
+/* --- figures --- */
+const ROS=[];
+function observe(el,draw){const ro=new ResizeObserver(()=>draw());ro.observe(el);ROS.push(ro)}
+function figLine(){
+  const s=$('#f-line');if(!s)return;
+  const cols=[...Array(31)].map((_,i)=>D.filter(d=>i<30?d.last===i:d.last>=30).sort((a,b)=>((a.st==='Blocked')-(b.st==='Blocked'))||(RK[a.risk]-RK[b.risk])));
+  observe(s,()=>{
+    const W=s.clientWidth,H=s.clientHeight;if(W<100)return;
+    const L=4,R=4,Tp=30,Bt=24,cw=(W-L-R)/31,mx=Math.max(...cols.map(c=>c.length));
+    let sz=14,per=1;for(;sz>2;sz-=.25){per=Math.max(1,Math.floor((cw-1)/sz));if(Math.ceil(mx/per)*sz<=H-Tp-Bt)break}
+    const r=Math.max(1,sz-1.2);
+    let g=`<rect x="${L+10*cw}" y="${Tp-8}" width="${4*cw}" height="${H-Tp-Bt+8}" fill="var(--ybg)" rx="6"/><rect x="${L+14*cw}" y="${Tp-8}" width="${17*cw}" height="${H-Tp-Bt+8}" fill="var(--rbg)" opacity=".55" rx="6"/>`;
+    cols.forEach((c,i)=>{const x0=L+i*cw+(cw-per*sz)/2;
+      c.forEach((d,j)=>{const cx=x0+(j%per)*sz,cy=H-Bt-(Math.floor(j/per)+1)*sz;
+        g+=`<rect x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" width="${r.toFixed(1)}" height="${r.toFixed(1)}" rx="${r>4?1.5:.5}" fill="${d.st==='Blocked'?'var(--grey)':RC[d.risk]}" data-id="${d.id}"/>`});
+      if(i%(W<560?5:i<15?1:3)===0||i===30)g+=`<text x="${L+i*cw+cw/2}" y="${H-7}" text-anchor="middle" style="${i===14?'fill:var(--r);font-weight:700':''}">${i<30?i:'30+'}</text>`});
+    const lx=L+14*cw;
+    g+=`<line x1="${lx}" x2="${lx}" y1="${Tp-14}" y2="${H-Bt}" stroke="var(--r)" stroke-width="2" stroke-dasharray="5 4"/><text x="${lx+6}" y="${Tp-16}" style="fill:var(--r);font-weight:700">14 days = churned</text>${W<560?'':`<text x="${L+10*cw-6}" y="${Tp-16}" text-anchor="end" style="fill:var(--y);font-weight:700">save window →</text><text x="${L}" y="${Tp-16}">days since last trip</text>`}`;
+    s.innerHTML=`<svg>${g}</svg>`;
+  });
+  bindDots(s);
+}
+function figScat(){
+  const s=$('#f-scat');if(!s)return;
+  const act=D.filter(d=>d.st==='Active'&&d.contrib>0);
+  const lo=2e4,ymax=Math.max(...act.map(d=>d.contrib)),lg=v=>Math.log10(Math.max(v,lo));
+  observe(s,()=>{
+    const W=s.clientWidth,H=s.clientHeight;if(W<100)return;
+    const L=44,R=10,Tp=14,Bt=28,x=v=>L+(W-L-R)*v/100,y=v=>H-Bt-(H-Tp-Bt)*(lg(v)-lg(lo))/(lg(ymax)-lg(lo));
+    let g=`<rect x="${x(60)}" y="${Tp}" width="${x(100)-x(60)}" height="${H-Bt-Tp}" fill="var(--rbg)" opacity=".6" rx="8"/><text x="${x(100)-8}" y="${Tp+16}" text-anchor="end" style="fill:var(--r);font-weight:700">Likely to leave</text>`;
+    [5e4,1e5,5e5,1e6,5e6].filter(v=>v<ymax).forEach(v=>g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${T(v)}</text>`);
+    [0,20,40,60,80].forEach(v=>g+=`<text x="${x(v)}" y="${H-8}" text-anchor="middle">${v}</text>`);
+    g+=`<text x="${W-R}" y="${H-8}" text-anchor="end">risk score →</text>`;
+    act.sort((a,b)=>b.cost-a.cost).forEach(d=>{const rr=d.cost>0?2.2+Math.sqrt(d.cost/1e6)*3:1.8;
+      g+=`<circle cx="${x(d.score).toFixed(1)}" cy="${y(d.contrib).toFixed(1)}" r="${rr.toFixed(1)}" fill="${RC[d.risk]}" fill-opacity="${d.cost>0?.45:.8}" ${d.overpaid?'stroke="var(--r)" stroke-width="1.6"':''} data-id="${d.id}"/>`});
+    g+=`<text x="4" y="${Tp+4}">T/mo</text>`;
+    s.innerHTML=`<svg>${g}</svg>`;
+  });
+  bindDots(s);
+}
+function bindDots(s){
+  const tip=$('#tip');
+  s.onmousemove=e=>{const id=e.target.dataset&&e.target.dataset.id;if(!id){tip.style.opacity=0;return}const d=byId[id];
+    tip.innerHTML=`<b>${d.id}</b> · ${esc(d.city)} · ${d.risk} risk ${d.score}<br>${d.last} days idle · ${T(d.contrib)} T/mo commission${d.cost?`<br>last incentive ${T(d.cost)} T${d.overpaid?' (overpaid)':''}`:''}`;
+    tip.style.opacity=1;tip.style.left=Math.min(e.clientX+14,innerWidth-250)+'px';tip.style.top=(e.clientY+14)+'px'};
+  s.onmouseleave=()=>tip.style.opacity=0;
+  s.onclick=e=>{const id=e.target.dataset&&e.target.dataset.id;if(id){tip.style.opacity=0;location.hash='driver-'+id}};
+  s.style.cursor='crosshair';
+}
+
+/* ---------------- QUEUE ---------------- */
+const PR=d=>d.cs==='Approaching-14d'?0:d.risk==='High'&&d.cs!=='Churned'?1:d.cs==='Churned'?2:3;
+function qList(){
+  let l=QUEUE.filter(d=>fil==='All'||(fil==='Open'?!decisions[d.id]:decisions[d.id]&&decisions[d.id].status===fil.toLowerCase()));
+  if(qSort==='value')l=[...l].sort((a,b)=>b.contrib-a.contrib);
+  if(qSort==='days')l=[...l].sort((a,b)=>((a.to14<=0)-(b.to14<=0))||a.to14-b.to14);
+  return l;
+}
+function nextOpen(id){const i=QUEUE.findIndex(d=>String(d.id)===String(id));return QUEUE.slice(i+1).find(d=>!decisions[d.id])||QUEUE.find(d=>!decisions[d.id])}
+function queue(){
+  const l=qList();
+  if(!sel||!byId[sel])sel=String((l[0]||QUEUE[0]).id);
+  return `<div class="split"><div class="card qlist"><div class="qhead"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2>Action queue</h2><span class="cap">${l.length} drivers</span></div>
+   <div class="chips">${['Open','Approved','Declined','All'].map(f=>`<button class="chip ${fil===f?'on':''}" onclick="dos.fil('${f}')">${f}</button>`).join('')}</div>
+   <select aria-label="Sort queue" onchange="dos.sort(this.value)"><option value="urgency" ${qSort==='urgency'?'selected':''}>Sort: urgency</option><option value="days" ${qSort==='days'?'selected':''}>Sort: days to the 14-day line</option><option value="value" ${qSort==='value'?'selected':''}>Sort: commission at stake</option></select></div>
+   <div class="qs" id="qs">${l.map(qRow).join('')||'<p class="empty" style="padding:14px">Nothing here.</p>'}</div></div>
+   <div>${profile(sel,'panel')}</div></div>`;
+}
+function qRow(d){
+  const dec=decisions[d.id],w=d.last>=14?100:d.last/14*100;
+  const col=d.last>=14?'var(--r)':d.last>=10?'var(--y)':'var(--g)';
+  return `<div class="qr ${String(d.id)===sel?'on':''}" onclick="dos.sel(${d.id})"><div><span class="id">${d.id}</span> <span class="m">${esc(d.city)} · ${esc(d.seg)}</span></div>
+   <div>${dec?`<span class="tag ${dec.status==='approved'?'t-g':'t-r'}">${dec.status}</span>`:tag(d.cs==='Active'?d.risk:d.cs)}</div>
+   <div class="cd"><span class="mono" title="risk score">${d.score}</span><div class="track"><i style="width:${w}%;background:${col}"></i></div><span class="dn" style="color:${col}">${d.last>=14?d.last+'d idle':Math.max(0,d.to14)+'d left'}</span><span class="mono" title="monthly commission">${T(d.contrib)}</span></div></div>`;
+}
+
+/* ---------------- PROFILE (queue panel and drawer) ---------------- */
+function profile(id,where){
+  const d=byId[id];if(!d)return '<div class="card empty" style="padding:18px">Driver not found.</div>';
+  const dec=decisions[d.id],o=curOffer(d),mx=Math.max(...d.wk,1);
+  const stc={Normal:'var(--g)',Early_Disengagement:'var(--y)',Turning_Point:'var(--r)',Churned:'var(--r)'};
+  const inQ=QUEUE.includes(d)||!!dec;
+  const gmax=Math.max(d.contrib,o.cost,o.value,1);
+  const verdict=o.ok?`<div class="verdict t-g">✓ Safe. Costs ${pct(o.cost,d.contrib)}% of this driver's monthly commission and should return ${(o.value/Math.max(o.cost,1)).toFixed(1)}× its cost.</div>`
+    :`<div class="verdict t-r">✕ Blocked. ${!o.g1?'It costs more than the driver brings Snapp in a month':'Its expected value is below its cost'}. Pick another offer or decline.</div>`;
+  return `<div class="pf">
+  <div class="card"><div class="ph"><div style="display:flex;gap:16px;align-items:center"><div class="ring" style="--p:${d.score};--c:${RC[d.risk]}"><b>${d.score}</b></div><div><h1>Driver ${esc(d.id)}</h1>
+   <div class="tags">${tag(d.cs)} ${tag(d.risk)} <span class="cap">${esc(d.seg)} · ${esc(d.city)} · ${fmt(d.ten)} days on Snapp · ${d.ep} past churn episodes</span></div></div></div>
+   ${where==='drawer'?'<button class="x" onclick="dos.close()" aria-label="Close">×</button>':''}</div>
+   <div class="facts" style="margin-top:14px">
+    <div><b style="color:${d.last>=14?'var(--r)':d.last>=10?'var(--y)':'var(--ink)'}">${d.last}d</b><span>since last trip</span></div>
+    <div><b>${d.to14>0?d.to14+'d':'passed'}</b><span>to the 14-day line</span></div>
+    <div><b>${d.rp30}→${d.r30}</b><span>rides, prev → last 30d</span></div>
+    <div><b>${T(d.contrib)}</b><span>commission to Snapp/mo</span></div>
+    <div><b>${T(d.net)}</b><span>driver's net, 30d</span></div>
+    <div><b>${fmt(d.eph)}</b><span>Toman per online hour</span></div></div></div>
+  ${inQ&&d.st==='Active'?`<div class="card decide"><div><div class="ch"><h2>Pick the offer</h2><p>safe first, then fit, then net value</p></div>
+    <p class="cap">Main need: <b style="color:var(--ink)">${d.need?lab(d.need):'unknown'}</b>${d.needSrc?` (${lab(d.needSrc).toLowerCase()})`:''}${d.pref?` · prefers ${lab(d.pref).toLowerCase()}`:''}${d.time?` · ${esc(d.time)}`:''}${d.lost?' · <b class="fail">left for another job or city</b>':''}</p>
+    <div class="offers">${d.offers.map(x=>`<div class="of ${x.f.id===o.f.id?'on':''} ${x.ok?'':'no'}" onclick="dos.pick(${d.id},'${x.f.id}')" role="radio" aria-checked="${x.f.id===o.f.id}"><span class="dot"></span><div><div class="nm">${esc(x.f.name)}${x.fit?' <span class="tag t-g">fits need</span>':''}</div><div class="sb ${x.ok?'':'fail'}">${x.ok?'passes the guard':!x.g1?'costs more than monthly commission':'value below cost'}</div></div><div class="c">${T(x.cost)} T</div></div>`).join('')}</div></div>
+   <div><h3 style="margin-bottom:12px">Business guard</h3><div class="guard">
+    ${gbar('Monthly commission (ceiling)',d.contrib,gmax,'var(--grey)')}
+    ${gbar('Offer cost',o.cost,gmax,o.g1?'var(--g)':'var(--r)')}
+    ${gbar('Expected value',o.value,gmax,o.g2?'var(--g)':'var(--r)')}
+    ${verdict}
+    <p class="cap">Expected value = risk ${d.score}% × lift ${Math.round(o.lift*100)}% × monthly commission. Lift and offer costs are planning assumptions.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${dec?`<div class="verdict ${dec.status==='approved'?'t-g':'t-r'}" style="flex:1">${dec.status==='approved'?'Approved':'Declined'}: ${esc(dec.offer)} · <a class="idl" onclick="dos.undo(${d.id})">undo</a></div>`
+     :`<button class="btn ap" onclick="dos.decide(${d.id},'approved')" ${o.ok?'':'disabled'}>Approve<span class="kbd">A</span></button><button class="btn de" onclick="dos.decide(${d.id},'declined')">Decline<span class="kbd">D</span></button>`}</div>
+    ${where==='panel'?'<p class="cap">Keyboard: J and K move through the queue.</p>':''}</div></div></div>`:''}
+  <div class="g2" style="margin:0"><div class="card"><div class="ch"><h2>Last 8 weeks</h2><p>rides per week, coloured by journey stage</p></div>
+    <div class="wk">${d.wk.map((v,i)=>`<div title="${lab(d.wst[i])}"><b class="mono" style="font-weight:500">${v}</b><i style="height:${v/mx*86}px;background:${stc[d.wst[i]]||'var(--grey)'}"></i><span>w${i+1}</span></div>`).join('')}</div>
+    <div class="lg"><span><i style="background:var(--g)"></i>Normal</span><span><i style="background:var(--y)"></i>Early disengagement</span><span><i style="background:var(--r)"></i>Turning point or churned</span></div>
+    <h3 style="margin:20px 0 0">Driver's money, last 30 days</h3>${waterfall(d)}</div>
+   <div class="card"><div class="ch"><h2>What the driver sees</h2><p>Snapp Driver app preview</p></div>${phone(d,o)}
+    ${d.quote?`<p class="cap" style="margin:14px 0 6px">Driver's own words (case study)</p><div class="quote">${esc(d.quote)}</div>`:''}</div></div>
+  <div class="g3" style="margin:0">
+   <div class="card"><h2>Pain points and churn reasons</h2>${d.pain.length||d.why.length?`<ul class="tl">${d.pain.map(p=>`<li style="--c:${p[1]==='high'?'var(--r)':p[1]==='medium'?'var(--y)':'var(--grey)'}"><div>${lab(p[0])} <small>${esc(p[1])} · ${lab(p[2]).toLowerCase()} · ${esc(String(p[3]).slice(0,10))}</small></div></li>`).join('')}${d.why.map(w=>`<li style="--c:var(--r)"><div><b>${lab(w[0])}</b> <small>churn reason · ${lab(w[1]).toLowerCase()}</small></div></li>`).join('')}</ul>`:'<p class="empty">None recorded.</p>'}</div>
+   <div class="card"><h2>Support tickets</h2>${d.tix.length?`<ul class="tl">${d.tix.map(t=>`<li style="--c:${t[2]==='resolved'?'var(--g)':'var(--r)'}"><div>${lab(t[0])} <small>${esc(String(t[1]).slice(0,10))} · <span class="${t[2]==='resolved'?'pass':'fail'}">${lab(t[2]).toLowerCase()}</span></small></div></li>`).join('')}</ul>`:'<p class="empty">No tickets.</p>'}</div>
+   <div class="card"><h2>Last incentive</h2><ul class="tl">
+    <li><div>${lab(d.camp)} <small>${d.t1} trips → ${T(d.w1)} · ${d.t2} trips → ${T(d.w2)}</small></div></li>
+    <li style="--c:${d.fun==='Paid'?'var(--g)':'var(--grey)'}"><div>${lab(d.fun)}${d.skip?` <small>skipped: ${lab(d.skip).toLowerCase()}</small>`:''}</div></li>
+    <li style="--c:${d.overpaid?'var(--r)':'var(--grey)'}"><div>Cost to Snapp ${fmt(d.cost)} T ${d.overpaid?'<small class="fail">more than 30-day commission</small>':''}</div></li>
+    <li><div>Target feasibility ${d.feas??'n/a'}/5 <small>driver's own rating</small></div></li>
+    ${d.react?`<li style="--c:var(--g)"><div>Came back after ${d.react[0]} days <small>${lab(d.react[1]).toLowerCase()}, ${d.react[2]==='Yes'?'stuck':'did not stick'}</small></div></li>`:''}</ul>
+    <p class="cap" style="margin-top:12px">Data ${esc(d.dq).toLowerCase()}${d.miss?`, missing ${esc(d.miss)}`:''} · ${esc(d.src)} · updated ${d.upd}d ago</p></div></div>
+  </div>`;
+}
+const gbar=(l,v,mx,c)=>`<div class="gb"><div class="rw"><span>${l}</span><b class="mono">${T(v)} T</b></div><div class="track"><i style="width:${Math.max(1,v/mx*100)}%;background:${c}"></i></div></div>`;
+function waterfall(d){
+  const rows=[['Gross fares',d.gross,'var(--grey)',1],['Snapp commission',-d.comm,'var(--g)',0],['Bonus received',d.bonus,'var(--y)',0],['Fuel',-d.fuel,'var(--r)',0],['Maintenance',-d.maint,'var(--r)',0],['Net income',d.net,'var(--ink)',1]];
+  const mx=Math.max(d.gross+d.bonus,d.net,1);let run=0;
+  return `<div class="wf">${rows.map(([l,v,c,tot])=>{let a,b;if(tot){a=0;b=v;run=v}else{a=run;b=run+v;run=b}const lo=Math.max(0,Math.min(a,b)),w=Math.abs(b-a);
+   return `<div class="rw"><span>${l}</span><div class="tr"><i style="left:${lo/mx*100}%;width:${Math.max(.6,w/mx*100)}%;background:${c}"></i></div><b>${v<0?'−':''}${fmt(Math.abs(v))}</b></div>`}).join('')}</div>`;
+}
+function phone(d,o){
+  return `<div class="phone"><div class="scr"><div class="nt"><span>Snapp Driver</span><span>9:41</span></div><span class="pill">For you · ${esc(d.city)}</span>
+   <div class="tt">${esc(o.f.card(d))}</div><p>${d.need?`Because you told us about ${lab(d.need).toLowerCase()}.`:'Picked for a month like yours.'}${d.time?` Best in the ${esc(d.time)}.`:''}</p>
+   <div class="pg"><i></i></div><p style="font-size:11px">0 of ${d.tgt} trips · ends in 7 days</p><div class="cta">Activate offer</div></div></div>`;
+}
+
+/* ---------------- DRIVERS ---------------- */
+function fList(){return D.filter(d=>(flt.seg==='All'||d.seg===flt.seg)&&(flt.inact==='All'||d.inact===flt.inact)&&(flt.need==='All'||d.need===flt.need)&&(flt.city==='All'||d.city===flt.city)&&(flt.risk==='All'||d.risk===flt.risk))}
+function drivers(){
+  const l=fList(),needs=count(D,d=>d.need).map(x=>x[0]).filter(x=>x!=='null'),cities=count(D,d=>d.city).map(x=>x[0]);
+  const opt=(k,arr,name)=>`<select aria-label="${name}" onchange="dos.flt('${k}',this.value)"><option value="All">${name}: all</option>${arr.map(v=>`<option value="${esc(v)}" ${flt[k]===v?'selected':''}>${lab(v)}</option>`).join('')}</select>`;
+  const mx=Math.max(...SEGS.flatMap(s=>INACT.map(i=>D.filter(d=>d.seg===s&&d.inact===i).length)));
+  const heat=`<div class="heat" style="grid-template-columns:minmax(90px,1.1fr) repeat(4,minmax(0,1fr))"><div></div>${INACT.map(i=>`<div class="h">${i}</div>`).join('')}${SEGS.map(st=>`<div class="h">${st}</div>`+INACT.map((i,k)=>{const n=D.filter(d=>d.seg===st&&d.inact===i).length;return `<div class="c" style="background:color-mix(in srgb,${k>=2?'var(--r)':'var(--g)'} ${Math.round(8+n/mx*62)}%,var(--card2))" onclick="dos.cell('${st}','${i}')">${S(n)}</div>`}).join('')).join('')}</div>`;
+  const rows=l.slice(0,dShow).map(d=>`<tr onclick="location.hash='driver-${d.id}'"><td>${idl(d.id)}</td><td>${esc(d.city)}</td><td>${tag(d.risk)}</td><td>${tag(d.cs)}</td><td>${esc(d.seg)}</td><td class="n">${d.last}d</td><td class="n">${d.r30}/${d.rp30}</td><td class="n">${T(d.contrib)}</td><td>${d.need?lab(d.need):'<span class="cap">unknown</span>'}</td><td>${d.st==='Blocked'?'<span class="cap">Blocked</span>':d.risk==='Low'&&d.cs==='Active'?'<span class="cap">None needed</span>':esc(d.best.f.name)}</td></tr>`).join('');
+  return `<div class="hero"><h1>Drivers</h1><p>Journey style against days idle. Click a cell to filter the list, click a row to open the driver. The main need is the driver's most severe recent pain point, or their recorded churn reason.</p></div>
+  <div class="g2"><div class="card"><div class="ch"><h2>Journey style × days idle</h2><p>${SC>1?'× 3,000':'drivers'}</p></div><div class="scroll">${heat}</div></div>
+   <div class="card"><div class="ch"><h2>Main need</h2><p>what the offer should answer</p></div>${hbars(count(D,d=>d.need).filter(x=>x[0]!=='null').slice(0,7))}</div></div>
+  <div class="card"><div class="filters">${opt('seg',[...SEGS,'Churned/Blocked'],'Style')}${opt('inact',INACT,'Idle')}${opt('risk',['High','Medium','Low'],'Risk')}${opt('need',needs,'Need')}${opt('city',cities,'City')}<button class="chip" onclick="dos.flt('reset')">Reset</button><span class="cap">${fmt(l.length)} drivers</span></div>
+   <div class="scroll"><table><thead><tr><th>Driver</th><th>City</th><th>Risk</th><th>Status</th><th>Style</th><th class="n">Idle</th><th class="n">Rides 30d</th><th class="n">Comm./mo</th><th>Main need</th><th>Best safe offer</th></tr></thead><tbody>${rows||'<tr><td colspan="10" class="empty">No drivers match.</td></tr>'}</tbody></table></div>
+   ${l.length>dShow?`<button class="chip" style="display:block;margin:14px auto 0" onclick="dos.more()">Show ${Math.min(100,l.length-dShow)} more</button>`:''}</div>`;
+}
+
+/* ---------------- OFFERS ---------------- */
+function offers(){
+  const med=a=>{a=[...a].sort((x,y)=>x-y);return a.length?a[a.length>>1]:0};
+  return `<div class="hero"><h1>Offer catalog</h1><p>Each offer answers a specific driver need. Costs are planning estimates to confirm with operations and partners. Today's campaigns paid a median of ${T(med(D.filter(d=>d.cost>0).map(d=>d.cost)))} Toman per paid driver, with no check against what that driver earns Snapp.</p></div>
+  <div class="ocards">${OFFERS.map(f=>{const ev=QUEUE.map(d=>evalOffer(d,f)).filter(o=>o.cost>0),ok=ev.filter(o=>o.ok).length,best=QUEUE.filter(d=>d.best.f===f).length;
+   return `<div class="card oc"><h2>${esc(f.name)}</h2><div class="tags2">${f.tags.map(t=>`<span class="tag t-g">${lab(t)}</span>`).join('')}</div><p>${esc(f.desc)}</p>
+    <div class="st3"><div><b>${T(sum(ev,o=>o.cost)/Math.max(ev.length,1))}</b><span>avg cost, T</span></div><div><b>${pct(ok,ev.length)}%</b><span>pass the guard</span></div><div><b>${S(best)}</b><span>top pick in queue</span></div></div></div>`}).join('')}</div>`;
+}
+
+/* ---------------- render ---------------- */
+const VIEWS={command,queue,drivers,offers};
+function render(){
+  if(!D.length)return;
+  ROS.splice(0).forEach(r=>r.disconnect());
+  const h=decodeURIComponent(location.hash.slice(1))||'command';
+  const drv=h.startsWith('driver-')?h.slice(7):null;
+  if(!drv&&VIEWS[h])view=h;
+  const qs=$('#qs'),st=qs?qs.scrollTop:0,ws=scrollY;
+  $('#view').innerHTML=VIEWS[view]()+`<p class="note">Source: DriverOS_Full_Dataset.xlsx, 1,000 drivers across 9 sheets (drivers, pain points, churn reasons, tickets, incentive feedback, reactivations, case studies, 8-week journeys, data quality). Weekly journeys have no driver ID and are matched by row order. Money in Toman, last 30 days unless stated. Offer costs and retention lift are planning assumptions. The Snapp 3M view multiplies the sample by 3,000.</p>`;
+  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));
+  const open=QUEUE.filter(d=>!decisions[d.id]).length;$('#qn').textContent=open||'';
+  $('#sync').textContent=mode==='shared'?'Live · decisions shared':'Live · 1,000 drivers';
+  if(view==='command'){figLine();figScat()}
+  if(view==='queue'){const q=$('#qs');if(q){q.scrollTop=st;const on=q.querySelector('.qr.on');if(on&&(on.offsetTop<q.scrollTop||on.offsetTop>q.scrollTop+q.clientHeight-60))q.scrollTop=on.offsetTop-q.clientHeight/2}}
+  if(drv||rerender)scrollTo(0,ws);
+  rerender=false;
+  $('#drawer').innerHTML=drv?`<div class="drawer" onclick="if(event.target===this)dos.close()"><div class="dw">${profile(drv,'drawer')}</div></div>`:'';
+}
+let rerender=false;
+const rr=()=>{rerender=true;render()};
+window.dos={decide,undo,
+  fil:f=>{fil=f;rr()},sort:v=>{qSort=v;rr()},
+  sel:id=>{sel=String(id);rr()},
+  pick:(id,oid)=>{if(decisions[id])return;picked[id]=oid;const dw=document.querySelector('.dw'),s=dw?dw.scrollTop:0;rr();const d2=document.querySelector('.dw');if(d2)d2.scrollTop=s},
+  flt:(k,v)=>{if(k==='reset')flt={seg:'All',inact:'All',need:'All',city:'All',risk:'All'};else flt[k]=v;dShow=60;rr()},
+  cell:(s,i)=>{flt={seg:s,inact:i,need:'All',city:'All',risk:'All'};dShow=60;rr()},
+  more:()=>{dShow+=100;rr()},
+  close:()=>{location.hash=view}
+};
+addEventListener('hashchange',()=>{const h=location.hash;if(h.startsWith('#driver-')||document.querySelector('.drawer')){rerender=true}else scrollTo(0,0);render()});
+addEventListener('keydown',e=>{
+  if(e.target.matches('input,select,textarea'))return;
+  if(e.key==='Escape'&&location.hash.startsWith('#driver-')){dos.close();return}
+  if(view!=='queue'||location.hash.startsWith('#driver-'))return;
+  const l=qList(),i=l.findIndex(d=>String(d.id)===sel);
+  if(e.key==='j'||e.key==='ArrowDown'){if(l[i+1]){sel=String(l[i+1].id);rr();e.preventDefault()}}
+  else if(e.key==='k'||e.key==='ArrowUp'){if(i>0){sel=String(l[i-1].id);rr();e.preventDefault()}}
+  else if(e.key==='a')decide(sel,'approved');
+  else if(e.key==='d')decide(sel,'declined');
+});
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{SC=+b.dataset.s;document.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('on',x===b));rr()});
+$('#find').addEventListener('keydown',e=>{if(e.key==='Enter'){const v=e.target.value.trim();if(byId[v]){location.hash='driver-'+v;e.target.value=''}else e.target.style.color='var(--r)'}else e.target.style.color=''});
+$('#theme').onclick=()=>{const r=document.documentElement,cur=r.dataset.theme||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');r.dataset.theme=cur==='light'?'dark':'light';try{localStorage.setItem('dos-theme',r.dataset.theme)}catch(e){}};
+try{const t=localStorage.getItem('dos-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
+
+(async()=>{
+  const el=$('#load');
+  try{
+    D=window.DRIVEROS_DATA;if(!D)throw new Error("data.js missing");D.forEach(prep);byId=Object.fromEntries(D.map(d=>[String(d.id),d]));
+    QUEUE=D.filter(d=>d.st==='Active'&&(d.risk!=='Low'||d.cs==='Approaching-14d'||d.cs==='Churned'));
+    QUEUE.sort((a,b)=>(PR(a)-PR(b))||(b.score*b.contrib-a.score*a.contrib));
+    render();
+  }catch(e){el.textContent='Could not load the driver data. Reload the page to try again.';console.error(e)}
+})();
+
+}
+</script>
+</body>
+</html>

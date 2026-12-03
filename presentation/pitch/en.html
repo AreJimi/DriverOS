@@ -1,0 +1,779 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DriverOS AI Pitch</title>
+<link href="../assets/fonts/fonts-9c12b819.css" rel="stylesheet">
+<style>
+/* VOICE occasion: an experimental stage show for a hackathon jury, projected, six minutes
+   IDEA the fleet as a living particle swarm that re-forms into each part of the story: galaxy, dashboard grid, ring around the phone, bar chart, AI brain, road tunnel
+   PICTURE a fixed WebGL swarm of 5,000 drivers behind every section, plus giant kinetic type and real product mock-ups flying in
+   COLOUR Snapp Driver green #19e07a on near-black #050807, white ink, alarm red #ff4433 for churn and losses
+   TYPE Unbounded 900 display, Inter text, JetBrains Mono for data labels
+   LAYOUT full-screen pinned scenes on laptop and projector; unpinned stacked scenes on phone */
+:root{color-scheme:dark;--bg:#050807;--ink:#f4fff8;--mute:#9db5a8;--g:#19e07a;--g2:#0b8f4c;--r:#ff4433;--y:#ffe14d;--card:#0c1511;--line:#1d3328}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg);overflow-x:clip}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+h1,h2,h3{font-family:Unbounded,Inter,sans-serif;margin:0;line-height:.95;letter-spacing:-.03em;font-weight:900}
+p{margin:0}
+a{color:var(--g)}
+.mono{font-family:"JetBrains Mono",monospace;font-size:14px;letter-spacing:.02em}
+.g{color:var(--g)}.r{color:var(--r)}.y{color:var(--y)}.m{color:var(--mute)}
+.est{display:inline-block;font:700 12px "JetBrains Mono",monospace;color:var(--y);border:1px solid #ffe14d66;border-radius:20px;padding:3px 10px;white-space:nowrap;vertical-align:middle}
+#gl{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.grain{position:fixed;inset:0;z-index:50;pointer-events:none;overflow:hidden}
+.grain::before{content:"";position:absolute;inset:-50%;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain 1s steps(4) infinite}
+@keyframes grain{0%{transform:translate(0,0)}25%{transform:translate(-3%,2%)}50%{transform:translate(2%,-3%)}75%{transform:translate(-2%,-1%)}}
+main{position:relative;z-index:1}
+.scene{position:relative;min-height:100vh;padding:clamp(70px,9vh,100px) max(4vw,16px,env(safe-area-inset-left,0px)) clamp(30px,5vh,60px);overflow:hidden}
+.inner{max-width:1500px;margin:0 auto;height:100%;position:relative}
+
+/* top bar */
+.hud{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(14px + env(safe-area-inset-top,0px)) max(4vw,16px) 14px;mix-blend-mode:difference;pointer-events:none}
+.hud>*{pointer-events:auto}
+.brand{font:900 16px Unbounded,sans-serif;color:#fff;white-space:nowrap}.brand b{color:var(--g)}
+.hud .prog{flex:1;max-width:420px;height:2px;background:#ffffff33;position:relative}
+.hud .prog i{position:absolute;left:0;top:0;bottom:0;width:0;background:#fff}
+.snd{background:none;border:1px solid #fff;color:#fff;border-radius:30px;padding:8px 14px;font:700 13px "JetBrains Mono",monospace;cursor:pointer;display:flex;gap:8px;align-items:center;min-height:40px}
+.snd .bars{display:flex;gap:2px;align-items:end;height:12px}.snd .bars i{width:2px;background:#fff;height:3px}
+.snd.on .bars i{animation:eq .8s infinite alternate}.snd.on .bars i:nth-child(2){animation-delay:.2s}.snd.on .bars i:nth-child(3){animation-delay:.4s}
+@keyframes eq{to{height:12px}}
+.secname{position:fixed;right:max(4vw,16px);bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:40;mix-blend-mode:difference;color:#fff;font:700 13px "JetBrains Mono",monospace}
+
+/* cursor */
+.cur{position:fixed;left:0;top:0;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#fff;mix-blend-mode:difference;z-index:60;pointer-events:none;transition:width .25s,height .25s,margin .25s}
+.cur.big{width:80px;height:80px;margin:-40px 0 0 -40px}
+.cur span{position:absolute;inset:0;display:grid;place-items:center;font:700 11px "JetBrains Mono",monospace;color:#000;opacity:0;transition:opacity .2s}
+.cur.big span{opacity:1}
+@media(hover:none){.cur{display:none}}
+
+/* split letters */
+.w{display:inline-block;white-space:nowrap}
+.ch{display:inline-block;will-change:transform}
+
+/* HERO */
+#hero .inner{display:grid;align-content:center;min-height:calc(100vh - 140px)}
+.mega{font-size:clamp(64px,15.5vw,270px);line-height:.82;letter-spacing:-.05em;text-transform:uppercase}
+.mega .row2{display:flex;align-items:center;gap:.12em}
+.mega .os{-webkit-text-stroke:2px var(--g);color:transparent}
+.ai-badge{display:inline-grid;place-items:center;background:var(--g);color:#050807;border-radius:50%;width:.95em;height:.95em;font-size:.6em;transform:rotate(-12deg)}
+.herosub{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:30px;align-items:end;margin-top:clamp(20px,4vh,46px)}
+.herosub h2{font-size:clamp(22px,2.6vw,44px);font-weight:600;line-height:1.08}
+.herosub p{color:var(--mute);font-size:18px;max-width:46ch}
+.sticker{position:absolute;right:2%;top:4%;width:clamp(110px,13vw,190px);aspect-ratio:1;animation:spin 14s linear infinite}
+.sticker text{font:700 11.5px "JetBrains Mono",monospace;fill:var(--g);letter-spacing:2px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.cue{margin-top:26px;display:flex;gap:12px;align-items:center;color:var(--mute)}
+.cue i{width:22px;height:36px;border:2px solid var(--mute);border-radius:12px;position:relative}
+.cue i::after{content:"";position:absolute;left:50%;top:6px;width:4px;height:8px;margin-left:-2px;border-radius:2px;background:var(--g);animation:cue 1.4s infinite}
+@keyframes cue{to{transform:translateY(12px);opacity:0}}
+
+/* marquee */
+.mq{position:relative;z-index:2;overflow:hidden;white-space:nowrap;border-block:1px solid var(--line);background:var(--g);color:#050807;padding:14px 0;transform:rotate(-2deg) scale(1.04);margin-block:-10px}
+.mq.alt{background:var(--bg);color:var(--g);transform:rotate(1.5deg) scale(1.04)}
+.mq div{display:inline-block;font:900 clamp(28px,4vw,58px) Unbounded,sans-serif;letter-spacing:-.03em;animation:mq 22s linear infinite}
+.mq.alt div{animation-direction:reverse;-webkit-text-stroke:1.5px var(--g);color:transparent}
+@keyframes mq{to{transform:translateX(-50%)}}
+
+/* section head */
+.sh{display:flex;gap:clamp(14px,2vw,30px);align-items:flex-start;margin-bottom:clamp(14px,3vh,30px)}
+.sh .no{font:900 clamp(46px,7vw,120px) Unbounded,sans-serif;line-height:.8;-webkit-text-stroke:2px var(--g);color:transparent}
+.sh h2{font-size:clamp(30px,4.4vw,76px)}
+.sh .k{color:var(--g);margin-bottom:10px}
+
+/* CONSOLE */
+.stage{perspective:1600px}
+.browser{background:#07100c;border:1px solid #2a4a3a;border-radius:18px;overflow:hidden;box-shadow:0 0 0 1px #19e07a22,0 40px 120px -20px #19e07a33;transform-style:preserve-3d;max-width:1320px;margin:0 auto}
+.bbar{display:flex;align-items:center;gap:8px;padding:9px 14px;background:#0b1712;border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}
+.bbar i{width:10px;height:10px;border-radius:50%;background:#24402f}
+.bbar .url{flex:1;background:#050807;border-radius:8px;padding:3px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live{display:inline-flex;align-items:center;gap:6px;color:var(--g);font:700 12px "JetBrains Mono",monospace}
+.live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--g);animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #19e07aaa}100%{box-shadow:0 0 0 12px #19e07a00}}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:12px 12px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kpi>span{font-size:13px;color:var(--mute)}
+.kpi b{display:block;font:800 clamp(22px,2.2vw,34px) Unbounded,sans-serif;letter-spacing:-.03em;white-space:nowrap}
+.cgrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:10px;padding:10px 12px 12px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.panel h3{font:700 15px Inter,sans-serif;letter-spacing:0}
+.panel .s{font-size:12px;color:var(--mute)}
+.dumb{display:grid;gap:3px;margin-top:8px}
+.dr{display:grid;grid-template-columns:42px minmax(0,1fr) 46px;gap:8px;align-items:center;font:500 12px "JetBrains Mono",monospace;padding:1px 4px;border-radius:5px;cursor:pointer}
+.dr.sel{background:#19e07a22}
+.dr .t{position:relative;height:12px}
+.dr .ln{position:absolute;top:5px;height:2px;background:var(--r);opacity:.5}
+.dr .a,.dr .b{position:absolute;top:1px;width:10px;height:10px;margin-left:-5px;border-radius:50%}
+.dr .a{background:var(--mute)}.dr .b{background:var(--r)}
+.dr .p{text-align:right;color:var(--r)}
+.deck{position:relative;perspective:900px}
+.pc{background:linear-gradient(160deg,#0f2219,#08110d);border:1px solid #2a4a3a;border-radius:14px;padding:14px;height:100%}
+.pc .top{display:flex;justify-content:space-between;gap:10px;align-items:start}
+.pc .id{font:800 22px Unbounded,sans-serif;letter-spacing:-.03em}
+.tag{display:inline-block;font:700 11px "JetBrains Mono",monospace;border-radius:20px;padding:2px 9px;white-space:nowrap}
+.tag.h{background:#ff443322;color:var(--r)}.tag.md{background:#ffe14d22;color:var(--y)}
+.ring{width:66px;height:66px;flex:none;position:relative}.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font:800 15px Unbounded,sans-serif}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
+.facts div{background:#050807;border-radius:8px;padding:6px 9px}.facts b{display:block;font:700 16px Unbounded,sans-serif;letter-spacing:-.02em}.facts span{font-size:11px;color:var(--mute)}
+.weeks{display:flex;align-items:end;gap:4px;height:46px;margin:4px 0 8px}
+.weeks i{flex:1;background:#1d3328;border-radius:3px 3px 0 0}.weeks i.prev{background:var(--mute)}.weeks i.now{background:var(--r)}
+.recm{border:1px dashed var(--g);border-radius:10px;padding:8px 10px;font-size:13px}
+.recm .ok{color:var(--g);font:700 12px "JetBrains Mono",monospace;margin-top:4px}
+.flt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+.flt div{border-top:2px solid var(--g);padding-top:10px}
+.flt b{font:800 18px Unbounded,sans-serif;letter-spacing:-.02em}
+.flt p{color:var(--mute);font-size:15px;margin-top:4px}
+
+/* OFFER */
+#offer .inner{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:clamp(16px,3vw,50px);align-items:center;min-height:calc(100vh - 140px)}
+.otitle h2{font-size:clamp(30px,4vw,68px)}
+.who{display:flex;flex-direction:column;gap:8px;margin-top:22px}
+.who button{all:unset;cursor:pointer;display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:9px 2px;font:600 16px Inter,sans-serif;color:var(--mute);transition:color .3s,padding .3s}
+.who button b{font:700 12px "JetBrains Mono",monospace}
+.who button.on{color:var(--ink);padding-left:12px;border-color:var(--g)}.who button.on b{color:var(--g)}
+.phone{width:min(330px,calc((100vh - 150px)*.49),86vw);aspect-ratio:9/18.4;background:#000;border-radius:48px;padding:11px;border:2px solid #2f4a3c;box-shadow:0 0 0 8px #0b1611,0 50px 120px -20px #19e07a55;position:relative}
+.screen{position:relative;height:100%;border-radius:38px;overflow:hidden;background:#f4f7f5;color:#0d1a13;font-size:14px;display:flex;flex-direction:column}
+.isl{position:absolute;top:9px;left:50%;width:98px;height:28px;margin-left:-49px;background:#000;border-radius:20px;z-index:5}
+.sb{display:flex;justify-content:space-between;padding:12px 24px 4px;font:600 13px Inter,sans-serif}
+.ahd{background:var(--g);margin:6px 10px 0;border-radius:20px;padding:12px 14px;color:#04140b}
+.ahd .r1{display:flex;justify-content:space-between;align-items:center}
+.ahd .app{font:900 14px Unbounded,sans-serif;letter-spacing:-.02em}
+.ahd .onl{background:#04140b;color:var(--g);font:700 11px "JetBrains Mono",monospace;border-radius:20px;padding:4px 9px}
+.ahd .hi{font:700 20px Inter,sans-serif;margin-top:8px}
+.ahd .st{display:flex;gap:16px;margin-top:6px;font-size:12px}.ahd .st b{display:block;font:800 16px Unbounded,sans-serif}
+.push{position:absolute;left:8px;right:8px;top:42px;background:#ffffffee;backdrop-filter:blur(8px);border-radius:18px;padding:10px 12px;box-shadow:0 10px 30px #0004;z-index:6;font-size:13px;display:flex;gap:10px;align-items:center;transform:translateY(-160%)}
+.push .ic{width:34px;height:34px;border-radius:9px;background:var(--g);color:#04140b;display:grid;place-items:center;font:900 13px Unbounded,sans-serif;flex:none}
+.oc{margin:10px 10px 0;background:#04140b;color:#fff;border-radius:22px;padding:15px;position:relative;overflow:hidden}
+.oc::before{content:"";position:absolute;right:-40px;top:-40px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,#19e07a66,transparent 70%)}
+.oc .for{font:700 11px "JetBrains Mono",monospace;color:var(--g)}
+.oc .ttl{font:800 19px/1.12 Unbounded,sans-serif;letter-spacing:-.03em;margin:8px 0}
+.oc .why{font-size:13px;color:#b9cfc3;margin-bottom:10px}
+.pg{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.pg .tr{flex:1;height:8px;background:#ffffff22;border-radius:6px;overflow:hidden}.pg .tr i{display:block;height:100%;background:var(--g);width:40%;transition:width 1s}
+.pg span{font:700 11px "JetBrains Mono",monospace;color:#b9cfc3;white-space:nowrap}
+.cta{background:var(--g);color:#04140b;border-radius:14px;text-align:center;padding:11px;font:800 14px Inter,sans-serif;cursor:pointer}
+.cta.done{background:#fff}
+.oc .ex{display:flex;justify-content:space-between;font-size:11px;color:#8aa597;margin-top:9px}
+.mini{margin:10px;display:grid;gap:7px}.mini div{background:#fff;border-radius:12px;padding:9px 12px;display:flex;justify-content:space-between;font-size:12px}.mini span{color:#5d7366}
+.tabs{margin-top:auto;display:flex;justify-content:space-around;padding:10px 0 16px;background:#fff;border-top:1px solid #e2e9e5;font-size:11px;color:#5d7366}.tabs .on{color:#0b8f4c;font-weight:700}
+.side{display:grid;gap:14px}
+.note{background:#0c1511cc;border:1px solid var(--line);border-radius:16px;padding:16px;backdrop-filter:blur(6px)}
+.note .mono{color:var(--g)}
+.note p{color:var(--mute);margin-top:6px;font-size:15px}
+.note p b{color:var(--ink)}
+.gauge{height:14px;background:#050807;border-radius:8px;overflow:hidden;margin:10px 0 6px}.gauge i{display:block;height:100%;background:var(--g);transition:width .8s}
+.gl{display:flex;justify-content:space-between;font:700 12px "JetBrains Mono",monospace;color:var(--mute)}
+
+/* IMPACT */
+.dots{display:grid;grid-template-columns:repeat(auto-fill,minmax(14px,1fr));gap:5px;max-width:900px}
+.dot{aspect-ratio:1;border-radius:50%;background:var(--g);transition:background .4s,transform .4s,box-shadow .4s}
+.dot.bad{background:var(--r);box-shadow:0 0 10px #ff443388}
+.dot.blk{background:transparent;box-shadow:inset 0 0 0 2px #ff443399;transform:scale(.7)}
+.imp1{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(20px,4vw,60px);align-items:center;min-height:calc(100vh - 140px)}
+.bignum{font:900 clamp(80px,13vw,230px)/.8 Unbounded,sans-serif;letter-spacing:-.06em}
+.swap{display:grid}
+.swap>div{grid-area:1/1;transition:opacity .5s,transform .5s}
+.swap .b2{opacity:0;transform:translateY(30px)}
+.swap.flip .b1{opacity:0;transform:translateY(-30px)}.swap.flip .b2{opacity:1;transform:none}
+.imp1 h3{font-size:clamp(22px,2.4vw,40px);line-height:1.05;margin-top:16px;font-weight:800}
+.imp1 p{color:var(--mute);margin-top:12px;font-size:18px;max-width:46ch}
+.hwrap{overflow:hidden}
+.htrack{display:flex;gap:3vw;width:max-content;padding-block:10px}
+.hp{width:min(76vw,900px);min-height:min(64vh,560px);border-radius:28px;padding:clamp(22px,3vw,44px);display:flex;flex-direction:column;justify-content:space-between;gap:20px;position:relative;overflow:hidden;border:1px solid var(--line);background:var(--card)}
+.hp .big{font:900 clamp(60px,10vw,170px)/.85 Unbounded,sans-serif;letter-spacing:-.06em;white-space:nowrap}
+.hp h3{font-size:clamp(22px,2.6vw,44px);font-weight:800;margin-top:14px}
+.hp p{color:var(--mute);font-size:18px;max-width:52ch;margin-top:10px}
+.hp.hg{background:var(--g);color:#04140b;border:0}.hp.hg p{color:#0a3d22}.hp.hg .est{color:#04140b;border-color:#04140b66}
+.hp .ghost{position:absolute;right:-2%;bottom:-8%;font:900 clamp(120px,22vw,380px)/.8 Unbounded,sans-serif;letter-spacing:-.06em;opacity:.07;pointer-events:none}
+.hlead{display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap;margin-bottom:20px}
+
+/* AI */
+#ai .inner{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(20px,4vw,60px);align-items:center;min-height:calc(100vh - 140px)}
+.stg{list-style:none;margin:24px 0 0;padding:0;display:grid;gap:4px}
+.stg li{font:800 clamp(22px,2.6vw,44px)/1.05 Unbounded,sans-serif;letter-spacing:-.04em;color:transparent;-webkit-text-stroke:1.2px #3c5a4b;transition:color .4s,-webkit-text-stroke-color .4s,transform .4s;cursor:pointer}
+.stg li.on{color:var(--g);-webkit-text-stroke-color:var(--g);transform:translateX(14px)}
+.aibox{position:relative;display:grid;min-height:440px;align-items:center}
+.ringtxt{position:absolute;right:-6%;top:-10%;width:min(36vw,460px);aspect-ratio:1;animation:spin 30s linear infinite reverse;opacity:.5;pointer-events:none}
+.ringtxt text{font:700 13px "JetBrains Mono",monospace;fill:var(--g);letter-spacing:3px}
+.pane{grid-area:1/1;opacity:0;pointer-events:none;position:relative}
+.pane.on{opacity:1;pointer-events:auto}
+.pane .mono{color:var(--g)}
+.pane h3{font-size:clamp(28px,3.4vw,58px);margin:12px 0 18px;font-weight:800}
+.pane ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.pane li{font-size:clamp(16px,1.3vw,20px);padding-left:28px;position:relative}
+.pane li::before{content:"";position:absolute;left:0;top:.65em;width:14px;height:2px;background:var(--g)}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
+.vs div{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#0c1511cc}
+.vs span{display:block;font:700 11px "JetBrains Mono",monospace;color:var(--mute);margin-bottom:4px}
+.vs .w2{border-color:var(--g)}.vs .w2 b{color:var(--g)}
+
+/* FLOW */
+#flow .inner{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,60px);align-items:center;min-height:calc(100vh - 140px)}
+.counter{font:900 clamp(110px,22vw,380px)/.78 Unbounded,sans-serif;letter-spacing:-.07em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.counter sup{font-size:.25em;vertical-align:top;color:var(--g);letter-spacing:0}
+.road{width:100%;height:110px;margin-top:10px;overflow:visible}
+.steps{display:grid;gap:8px}
+.step{display:grid;grid-template-columns:62px minmax(0,1fr);gap:14px;padding:11px 14px;border-radius:16px;border:1px solid transparent;opacity:.28;transition:opacity .4s,border-color .4s,background .4s,transform .4s}
+.step.on{opacity:1;border-color:var(--line);background:#0c1511cc}
+.step.now{border-color:var(--g);transform:translateX(-10px)}
+.step .n{font:900 26px Unbounded,sans-serif;color:var(--g);letter-spacing:-.04em}
+.step h3{font:800 18px Unbounded,sans-serif;letter-spacing:-.02em}
+.step p{color:var(--mute);font-size:14px;margin-top:3px}
+.step .got{font:700 12px "JetBrains Mono",monospace;color:var(--g);margin-top:6px}
+
+/* OUTRO */
+#ask .inner{display:grid;align-content:center;min-height:calc(100vh - 140px)}
+.ask{font-size:clamp(46px,8.6vw,160px);text-transform:uppercase;letter-spacing:-.05em}
+.ask .o{-webkit-text-stroke:2px var(--g);color:transparent}
+.road4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:clamp(24px,5vh,50px)}
+.road4 div{border-top:2px solid var(--g);padding-top:12px}
+.road4 b{font:800 17px Unbounded,sans-serif;letter-spacing:-.02em}
+.road4 p{color:var(--mute);font-size:15px;margin-top:6px}
+.endrow{display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between;margin-top:34px}
+.mag{display:inline-flex;align-items:center;gap:12px;background:var(--g);color:#04140b;font:800 17px Unbounded,sans-serif;letter-spacing:-.02em;text-decoration:none;border-radius:60px;padding:20px 30px;will-change:transform}
+.fine{font-size:13px;color:var(--mute);max-width:110ch;margin-top:26px}
+
+@media(max-width:1000px){.herosub,#offer .inner,.imp1,#ai .inner,#flow .inner{grid-template-columns:1fr}.cgrid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.road4{grid-template-columns:1fr 1fr}.side{grid-template-columns:1fr 1fr}#offer .phone{margin:0 auto}.ringtxt{display:none}}
+@media(max-width:640px){body{font-size:16px}.flt,.side,.road4,.vs{grid-template-columns:1fr}.hp{width:auto}.secname{display:none}.hud .prog{display:none}.sticker{display:none}.dots{gap:3px;grid-template-columns:repeat(auto-fill,minmax(9px,1fr))}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.mtab{width:100%;border-collapse:collapse;font-size:15px}
+.mtab th{text-align:start;font:700 12px "JetBrains Mono",Vazirmatn,monospace;color:var(--mute);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.mtab td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.mtab td:first-child{font-weight:700;color:var(--ink);white-space:nowrap}
+.mtab td:nth-child(2),.mtab td:nth-child(3){color:var(--mute)}
+.ty{display:inline-block;font:700 11px "JetBrains Mono",Vazirmatn,monospace;border-radius:20px;padding:2px 9px;white-space:nowrap}
+.ty.re{background:#19e07a22;color:var(--g)}.ty.sc{background:#8fd3ff22;color:#8fd3ff}.ty.as{background:#ffe14d22;color:var(--y)}
+.tabw{overflow-x:auto;background:#0c1511cc;border:1px solid var(--line);border-radius:18px;padding:6px 8px}
+.hp p{font-size:17px}
+@media(max-width:640px){.mtab{font-size:13px}.mtab thead{display:none}.mtab tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.mtab td{border:0;padding:3px 4px}.mtab td:first-child{white-space:normal}}
+
+/* console v3 */
+.cons{display:grid;grid-template-columns:minmax(0,.6fr) minmax(0,1.6fr);gap:clamp(18px,3vw,44px);align-items:center;min-height:calc(100vh - 140px)}
+.cside h2{font-size:clamp(26px,2.8vw,48px);margin-top:12px}
+.csteps{list-style:none;margin:24px 0 18px;padding:0;display:grid;gap:6px}
+.csteps li{padding:12px 14px;border-radius:14px;border:1px solid transparent;cursor:pointer;opacity:.45;transition:opacity .3s,border-color .3s,background .3s}
+.csteps li b{display:block;font:800 17px Unbounded,Vazirmatn,sans-serif;letter-spacing:-.02em}
+.csteps li span{font-size:14px;color:var(--mute);display:block;margin-top:3px}
+.csteps li.on{opacity:1;border-color:var(--g);background:#0c1511cc}
+.btnl{display:inline-block;border:1px solid var(--g);color:var(--g);border-radius:40px;padding:10px 18px;text-decoration:none;font-weight:700;font-size:15px}
+.ckpi{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding:10px 12px 0}
+.ckpi>div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.ckpi>div>span{font-size:12px;color:var(--mute);display:block;line-height:1.3}
+.ckpi b{font:800 clamp(18px,1.7vw,26px) Unbounded,Vazirmatn,sans-serif;letter-spacing:-.03em;white-space:nowrap}
+.cview{position:relative;height:min(62vh,540px)}
+.cv{position:absolute;inset:12px;display:flex;flex-direction:column;opacity:0;pointer-events:none}
+.cv.on{opacity:1;pointer-events:auto}
+.cvh{display:flex;justify-content:space-between;align-items:baseline;gap:6px 14px;flex-wrap:wrap;margin-bottom:8px}
+.cvh h3{font:800 17px Unbounded,Vazirmatn,sans-serif;letter-spacing:-.02em}
+.fig2{position:relative;flex:1;min-height:220px}
+.fig2 .host{position:absolute;inset:0}.fig2 .host>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig2 svg text{font:13px Inter,Vazirmatn,sans-serif;fill:var(--mute);paint-order:stroke;stroke:#07100c;stroke-width:4px}
+.lg{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-inline-end:6px;vertical-align:-1px}
+.ann{position:absolute;top:6px;inset-inline-start:76px;max-width:300px;background:#07100ce6;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.45;pointer-events:none}
+.qgrid{display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.45fr);gap:10px;flex:1;min-height:0}
+#queue{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;overflow:auto}
+.qh{padding:4px 6px 8px;color:var(--g);font-size:12px}
+.qr{display:grid;grid-template-columns:34px minmax(0,1fr) 40px auto;gap:8px;align-items:center;padding:6px;border-radius:8px;font-size:13px;opacity:.5;line-height:1.25}
+.qr small{color:var(--mute);font-size:11px}
+.qr.can{opacity:1;cursor:pointer}.qr.can:hover{background:#19e07a14}
+.qr.sel{background:#19e07a26;box-shadow:inset 3px 0 0 var(--g)}
+.qid{font:700 13px "JetBrains Mono",monospace;color:var(--mute)}
+.qd{text-align:center;line-height:1}.qd b{display:block;font:800 18px Unbounded,Vazirmatn,sans-serif;color:var(--y)}.qd small{font-size:10px}
+.qm{text-align:end;font-size:12px;white-space:nowrap}
+.qr.more{display:block;text-align:center;opacity:1}
+#deck{overflow:auto;min-height:0}
+#deck .pc{padding:12px 14px}
+.pc .top{align-items:center}
+.pc .cd{text-align:center;line-height:1.1;margin-inline-start:auto;margin-inline-end:12px}
+.pc .cd b{display:block;font:900 34px Unbounded,Vazirmatn,sans-serif}.pc .cd span{font-size:11px;color:var(--mute)}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:8px}
+.sm{font-size:13px}.row{margin-bottom:7px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.chip{font-size:12px;background:#19e07a1a;border-radius:20px;padding:2px 8px}.chip.warn{background:#ff443326}.chip small{color:var(--mute)}
+#deck .weeks{height:52px;margin-top:16px}
+#deck .weeks i{position:relative}#deck .weeks i em{position:absolute;top:-15px;left:0;right:0;text-align:center;font-size:10px;font-style:normal;color:var(--mute)}
+#deck .weeks i.now{background:var(--y)}
+.gbar{height:10px;background:#050807;border-radius:6px;overflow:hidden;margin:8px 0 4px}.gbar i{display:block;height:100%;background:var(--g)}
+.tag.lo{background:#8fd3ff22;color:#8fd3ff}
+#deck .recm b{font-size:15px}
+@media(max-width:899px){.cons{grid-template-columns:1fr}.cview{height:auto;padding:12px}.cv{position:relative;inset:auto;opacity:1;pointer-events:auto;margin-bottom:26px}.fig2{min-height:320px}.qgrid,.pgrid{grid-template-columns:1fr}.ckpi{grid-template-columns:repeat(3,minmax(0,1fr))}.csteps li{opacity:1}.ann{position:relative;inset:auto;max-width:none;margin-bottom:8px}.fig2 .host{top:auto;height:300px;position:relative}}
+
+@media(min-width:900px) and (max-height:860px){.cview{height:calc(100vh - 215px)}.ckpi b{font-size:18px}.ckpi>div{padding:6px 9px}#deck .weeks{height:30px;margin-top:14px}#deck .facts{gap:4px;margin:6px 0}#deck .facts b{font-size:14px}#deck .facts div{padding:4px 8px}.pc .cd b{font-size:24px}#deck .ring{width:50px;height:50px}#deck .ring b{font-size:13px}.row{margin-bottom:4px}.cvh{margin-bottom:4px}#deck .recm{padding:6px 10px}.qr{padding:3px 6px}.qr.more{display:none}.csteps li{padding:9px 12px}.csteps li span{font-size:13px}}
+</style>
+
+<canvas id="gl"></canvas>
+<div class="grain"></div>
+<div class="cur" id="cur"><span id="curt">CLICK</span></div>
+<header class="hud">
+ <div class="brand">DriverOS <b>AI</b></div>
+ <div class="prog"><i id="prog"></i></div>
+ <button class="snd" id="snd" aria-pressed="false"><span class="bars"><i></i><i></i><i></i></span><span id="sndt">Sound off</span></button>
+</header>
+<div class="secname" id="secname">00 / Intro</div>
+
+<main>
+<!-- HERO -->
+<section class="scene" id="hero" data-form="0" data-name="00 / Intro">
+ <div class="inner">
+  <svg class="sticker" viewBox="0 0 200 200" aria-hidden="true"><defs><path id="c1" d="M100,100 m-78,0 a78,78 0 1,1 156,0 a78,78 0 1,1 -156,0"/></defs><text><textPath href="#c1">SNAPP DRIVER · HACKATHON 2026 · TEAM FARIBA · </textPath></text><circle cx="100" cy="100" r="34" fill="#19e07a"/><text x="100" y="106" text-anchor="middle" style="fill:#04140b;font:900 17px Unbounded">AI</text></svg>
+  <div class="mono g scr">// churn = 14 days without a trip</div>
+  <h1 class="mega" aria-label="DriverOS AI"><div class="split">Driver</div><div class="row2"><span class="split os">OS</span><span class="ai-badge">AI</span></div></h1>
+  <div class="herosub">
+   <h2 class="split-w">Keep the drivers who are leaving. At a price that always pays.</h2>
+   <div><p class="fade-up">AI spots every driver drifting toward churn, sends the one offer that fixes their real problem, and checks it costs less than the profit that driver brings Snapp each month.</p>
+   <div class="cue"><i></i><span class="mono">Scroll or press ↓</span></div></div>
+  </div>
+ </div>
+</section>
+
+<div class="mq"><div>KEEP EVERY DRIVER ✦ NEVER LOSE ON AN OFFER ✦ 1,000 DRIVERS SCORED ✦ 14-DAY CHURN LINE ✦ KEEP EVERY DRIVER ✦ NEVER LOSE ON AN OFFER ✦ 1,000 DRIVERS SCORED ✦ 14-DAY CHURN LINE ✦ </div></div>
+
+<!-- 1 CONSOLE -->
+<section class="scene" id="console" data-form="1" data-name="01 / The console">
+ <div class="inner cons">
+  <div class="cside">
+   <div class="sh" style="margin-bottom:0"><div class="no">01</div><div><div class="mono k scr">// live ops console · real data</div></div></div>
+   <h2 class="split-w">See who is leaving. Before they leave.</h2>
+   <ol class="csteps" id="csteps">
+    <li data-i="0" class="on"><b>The 14-day line</b><span>All 1,000 drivers by days since their last trip. 59 are 1 to 4 days from churning.</span></li>
+    <li data-i="1"><b>Money vs risk</b><span>Who earns Snapp the most, who is at risk, and where incentive money actually went.</span></li>
+    <li data-i="2"><b>Act on one driver</b><span>The queue, a profile built from real records, and an offer capped at the driver's commission.</span></li>
+   </ol>
+   <a class="btnl hov" href="../dashboard.html">Open the live dashboard →</a>
+  </div>
+  <div class="stage"><div class="browser" id="browser">
+   <div class="bbar" dir="ltr"><i></i><i></i><i></i><span class="url">driver.snapp / driveros / console</span><span class="live">LIVE</span></div>
+   <div class="ckpi"><div><span>Drivers</span><b class=""><span data-to="1000">1,000</span></b></div><div><span>Churned</span><b class="r"><span data-to="147">147</span></b></div><div><span>Near the line</span><b class="y"><span data-to="59">59</span></b></div><div><span>Commission, 30d</span><b class=""><span data-to="1337">1,337</span> <small style=font-size:.5em>M T</small></b></div><div><span>Incentives, 30d</span><b class=""><span data-to="606">606</span> <small style=font-size:.5em>M T</small></b></div><div><span>Loss-making offers</span><b class="r"><span data-to="185">185</span></b></div></div>
+   <div class="cview">
+    <div class="cv on" data-i="0"><div class="cvh"><h3 id="h0"></h3><div class="lg" id="lg0"></div></div><div class="fig2"><div class="host" id="hist"></div></div></div>
+    <div class="cv" data-i="1"><div class="cvh"><h3 id="h1"></h3><div class="lg" id="lg1"></div></div><div class="fig2"><div class="ann" id="ann"></div><div class="host" id="scat"></div></div></div>
+    <div class="cv" data-i="2"><div class="cvh"><h3 id="h2"></h3></div><div class="qgrid"><div id="queue"></div><div id="deck"></div></div></div>
+   </div>
+  </div></div>
+ </div>
+</section>
+
+<!-- 2 OFFER -->
+<section class="scene" id="offer" data-form="2" data-name="02 / In the driver app">
+ <div class="inner">
+  <div class="otitle">
+   <div class="sh" style="margin-bottom:0"><div class="no">02</div></div>
+   <div class="mono g scr" style="margin-top:14px">// one driver, one offer</div>
+   <h2 class="split-w" style="margin-top:10px">Not a campaign. A personal deal.</h2>
+   <div class="who" id="who"></div>
+  </div>
+  <div class="phone" id="phone"><div class="screen">
+   <div class="isl"></div>
+   <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+   <div class="push" id="push"><div class="ic">S</div><div><b>Snapp Driver</b><br><span id="ptxt"></span></div></div>
+   <div class="ahd"><div class="r1"><span class="app">Snapp Driver</span><span class="onl">● ONLINE</span></div><div class="hi">Hi <span id="pname"></span></div><div class="st"><div>This week<b id="pearn"></b></div><div>Trips<b id="ptrips"></b></div></div></div>
+   <div class="oc" id="oc">
+    <div class="for">FOR YOU · VALID 7 DAYS</div>
+    <div class="ttl" id="ottl"></div>
+    <div class="why" id="owhy"></div>
+    <div class="pg"><div class="tr"><i id="obar"></i></div><span id="oprog"></span></div>
+    <div class="cta hov" id="cta" role="button" tabindex="0">Activate offer</div>
+    <div class="ex"><span id="oval"></span><span>Terms</span></div>
+   </div>
+   <div class="mini"><div><span>Peak hours in your zone</span><b>7 to 10 AM</b></div><div><span>Demand near you</span><b style="color:#0b8f4c">High</b></div></div>
+   <div class="tabs"><span class="on">Home</span><span>Trips</span><span>Income</span><span>Offers</span><span>Profile</span></div>
+  </div></div>
+  <div class="side">
+   <div class="note fly-r"><div class="mono">WHY THIS DRIVER</div><p id="awhy"></p></div>
+   <div class="note fly-r"><div class="mono">WHY THIS OFFER</div><p id="afit"></p></div>
+   <div class="note fly-r"><div class="mono">BUSINESS GUARD · HIDDEN FROM DRIVER</div><div class="gauge"><i id="gbar"></i></div><div class="gl"><span>COST <b class="g" id="gcost"></b></span><span>MONTHLY PROFIT <b id="gcon"></b></span></div><p id="gpct"></p></div>
+  </div>
+ </div>
+</section>
+
+<div class="mq alt"><div>MORE PROFIT ✦ LESS CHURN ✦ LIGHTER OPS ✦ ZERO LOSING OFFERS ✦ MORE PROFIT ✦ LESS CHURN ✦ LIGHTER OPS ✦ ZERO LOSING OFFERS ✦ </div></div>
+
+<!-- 3 IMPACT -->
+<section class="scene" id="impact" data-form="3" data-name="03 / Business impact">
+ <div class="inner imp1">
+  <div>
+   <div class="sh" style="margin-bottom:10px"><div class="no">03</div><div><div class="mono k scr">// the headline win</div></div></div>
+   <div class="swap" id="swap">
+    <div class="b1"><div class="bignum r"><span data-to="185">185</span></div><h3>of 291 bonuses paid cost more than that driver's 30-day commission to Snapp.</h3><p>606M Toman paid out against 425M Toman earned. Real data, 1,000 drivers.</p></div>
+    <div class="b2"><div class="bignum g">0</div><h3>losing offers with DriverOS. Every cost is checked against that driver's own monthly profit.</h3><p>Fuel, parts, Carfix, commission waiver or bonus: if it costs more than the driver brings in, it never ships.</p></div>
+   </div>
+  </div>
+  <div><div class="dots" id="dots" aria-label="291 paid incentives, 185 of them loss-making"></div><div class="mono m" style="margin-top:12px"><span class="r">●</span> paid more than the driver earned Snapp &nbsp; <span class="g">●</span> paid off &nbsp; <span class="r">○</span> blocked by the guard</div></div>
+ </div>
+</section>
+<section class="scene" id="wins" data-form="3" data-name="03 / Business impact" style="padding-top:clamp(60px,8vh,90px)">
+ <div class="inner">
+  <div class="hlead"><h2 class="split-w" style="font-size:clamp(30px,4vw,68px)">What Snapp gets</h2><span class="est">Sample of 1,000 × 3,000 = 3M active drivers</span></div>
+  <div class="hwrap"><div class="htrack" id="htrack">
+   <div class="hp hg"><div><span class="est">Real data × 3,000</span><div class="big" style="margin-top:20px">0 LOSS</div></div><div><h3>Every offer capped at the driver's own monthly commission</h3><p>In the data, 185 offers cost 315M T more than those drivers earned Snapp in the same 30 days. Capping removes that excess: about 946B Toman a month at 3M drivers.</p></div></div>
+   <div class="hp"><div><span class="est">Real data × 3,000</span><div class="big y" style="margin-top:20px">74%</div></div><div><h3>of the incentive budget went to low-risk drivers</h3><p>450M of 606M T in the sample went to drivers who were not at risk. Only 1.5% reached high-risk drivers. At 3M drivers that is about 1,350B T a month to redirect to drivers who are actually leaving.</p></div><div class="ghost">%</div></div>
+   <div class="hp"><div><span class="est">Projection · one assumption</span><div class="big g" style="margin-top:20px">+16.8k</div></div><div><h3>drivers kept per month, ≈ 23B T commission</h3><p>501k at-risk drivers (167 in the sample × 3,000). At-risk drivers who completed an incentive churned 14 points less (35.8% vs 49.8%). Assumption: offers fitted to the pain point lift completion from 26% to 50%.</p></div><div class="ghost">↑</div></div>
+   <div class="hp"><div><span class="est">Real data × 3,000 · cut is an assumption</span><div class="big" style="margin-top:20px;color:#8fd3ff">100k</div></div><div><h3>incentive and payout tickets a month</h3><p>401 of 907 support tickets in 12 months (44%) are incentive questions or payout issues; 42% end unresolved or escalated, 6.5 days to resolve. Clear, pre-costed offers target these. At a 50% cut: about 50k fewer tickets a month.</p></div></div>
+  </div></div>
+ </div>
+</section>
+<section class="scene" id="method" data-form="3" data-name="03 / Sources" style="padding-top:clamp(60px,8vh,90px)">
+ <div class="inner">
+  <div class="hlead"><div><div class="mono g scr">// sources and method</div><h2 class="split-w" style="font-size:clamp(28px,3.4vw,56px);margin-top:10px">Where every number comes from</h2></div></div>
+  <p class="m" style="margin-bottom:14px;max-width:110ch">Real = counted in your Excel. Scaled = real figure × 3,000. Assumption = a target the pilot must prove. One month = the 30-day window in the data.</p>
+  <div class="tabw"><table class="mtab"><thead><tr><th>Number</th><th>Source in the Excel</th><th>How it is calculated</th><th>Type</th></tr></thead><tbody><tr><td>Sample → 3M drivers</td><td dir="ltr" style="text-align:start">Your instruction</td><td>1,000 sample drivers × 3,000</td><td><span class="ty sc">Basis</span></td></tr><tr><td>147 churned, 59 near the line</td><td dir="ltr" style="text-align:start">Drivers_Extended · Churn_Status</td><td>Count of drivers</td><td><span class="ty re">Real</span></td></tr><tr><td>48% of churn reasons</td><td dir="ltr" style="text-align:start">Churn_Reasons · Reason</td><td>98 of 206 say "ineffective incentives"</td><td><span class="ty re">Real</span></td></tr><tr><td>4,010B T commission a month</td><td dir="ltr" style="text-align:start">Commission_30d_Toman</td><td>1,336.7M T × 3,000</td><td><span class="ty sc">Scaled</span></td></tr><tr><td>1,819B T incentives a month (45%)</td><td dir="ltr" style="text-align:start">Cost_To_Snapp_Toman</td><td>606.3M T × 3,000</td><td><span class="ty sc">Scaled</span></td></tr><tr><td>185 of 291 offers lost money</td><td dir="ltr" style="text-align:start">Cost_To_Snapp vs Commission_30d</td><td>Count where cost > commission</td><td><span class="ty re">Real</span></td></tr><tr><td>946B T a month avoided</td><td dir="ltr" style="text-align:start">Same two columns</td><td>Σ(cost − commission) on the 185 = 315.2M × 3,000</td><td><span class="ty sc">Scaled</span></td></tr><tr><td>74% to low-risk drivers</td><td dir="ltr" style="text-align:start">Cost_To_Snapp × Churn_Risk_Level</td><td>450.1M of 606.3M T</td><td><span class="ty re">Real</span></td></tr><tr><td>14 points less churn</td><td dir="ltr" style="text-align:start">Incentive_Completed × Churn_Status</td><td>Medium/high risk: 35.8% churned if completed, 49.8% if not (correlation)</td><td><span class="ty re">Real</span></td></tr><tr><td>Completion 26% → 50%</td><td dir="ltr" style="text-align:start">Incentive_Completed; Skip_Reason</td><td>Today 81 of 310 at-risk complete; top skip reason is "target too high". 50% is the pilot target</td><td><span class="ty as">Assumption</span></td></tr><tr><td>+16.8k drivers, +23B T a month</td><td dir="ltr" style="text-align:start">Derived</td><td>501k × (50% − 26%) × 14 pts; × 1.37M T average commission</td><td><span class="ty as">Projection</span></td></tr><tr><td>100k incentive tickets a month</td><td dir="ltr" style="text-align:start">Support_Tickets · Contact_Reason</td><td>401 tickets in 12 months ÷ 12 × 3,000</td><td><span class="ty sc">Scaled</span></td></tr><tr><td>−50% of those tickets</td><td dir="ltr" style="text-align:start">None</td><td>Pilot target, to be measured</td><td><span class="ty as">Assumption</span></td></tr></tbody></table></div>
+ </div>
+</section>
+
+
+<!-- 4 AI -->
+<section class="scene" id="ai" data-form="4" data-name="04 / AI's role">
+ <div class="inner">
+  <div>
+   <div class="sh" style="margin-bottom:0"><div class="no">04</div><div><div class="mono k scr">// where AI does the work</div><h2 class="split-w" style="font-size:clamp(28px,3.6vw,60px)">AI builds it. Runs it. Learns.</h2></div></div>
+   <ol class="stg" id="stg"></ol>
+  </div>
+  <div class="aibox">
+   <svg class="ringtxt" viewBox="0 0 200 200" aria-hidden="true"><defs><path id="c2" d="M100,100 m-86,0 a86,86 0 1,1 172,0 a86,86 0 1,1 -172,0"/></defs><text><textPath href="#c2">AGILE RFM · LIVE OFFERS · LIVE DATA · SELF-MAINTAINING · </textPath></text></svg>
+   <div id="panes" style="display:grid"></div>
+  </div>
+ </div>
+</section>
+
+<!-- 5 FLOW -->
+<section class="scene" id="flow" data-form="5" data-name="05 / From 0 to 100">
+ <div class="inner">
+  <div>
+   <div class="sh" style="margin-bottom:6px"><div class="no">05</div><div><div class="mono k scr">// the whole flow</div><h2 style="font-size:clamp(26px,3vw,50px)">From 0 to 100</h2></div></div>
+   <div class="counter"><span id="cnt">0</span><sup>%</sup></div>
+   <svg class="road" viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0,100 C120,100 140,20 260,30 S420,110 600,20" fill="none" stroke="#1d3328" stroke-width="10" stroke-linecap="round"/><path id="roadp" d="M0,100 C120,100 140,20 260,30 S420,110 600,20" fill="none" stroke="#19e07a" stroke-width="10" stroke-linecap="round"/></svg>
+  </div>
+  <div class="steps" id="steps"></div>
+ </div>
+</section>
+
+<div class="mq"><div>ONE CITY ✦ ONE MONTH ✦ ONE CONTROL GROUP ✦ ZERO RISK ✦ ONE CITY ✦ ONE MONTH ✦ ONE CONTROL GROUP ✦ ZERO RISK ✦ </div></div>
+
+<!-- ASK -->
+<section class="scene" id="ask" data-form="6" data-name="06 / The ask">
+ <div class="inner">
+  <div class="mono g scr">// the ask</div>
+  <h2 class="ask"><div class="split">Pilot it.</div><div class="split o">Can't lose.</div></h2>
+  <p class="fade-up" style="font-size:clamp(18px,1.6vw,24px);max-width:60ch;margin-top:20px;color:var(--mute)">One city, one month, one control group. If drivers kept × profit beats offer cost, we scale. The guard means the pilot itself cannot lose money.</p>
+  <div class="road4">
+   <div class="fly-u"><b>Weeks 1–2</b><p>Validate offer costs and retention effects with ops. Connect live tickets and journey data.</p></div>
+   <div class="fly-u"><b>Month 1</b><p>Pilot in one city with a control group. Ops approves every offer.</p></div>
+   <div class="fly-u"><b>Months 2–3</b><p>Auto-approve offers that pass the guard. Agents keep exceptions.</p></div>
+   <div class="fly-u"><b>Month 4+</b><p>Fleet-wide rollout. More partner ventures in the catalog.</p></div>
+  </div>
+  <div class="endrow"><a class="mag hov" id="mag" href="../dashboard.html">Open the live console →</a><span class="mono m">Fariba · Ali · Arshia · Reyhaneh</span></div>
+  <p class="fine">Every business figure comes from DriverOS_Full_Dataset.xlsx (1,000 drivers, one 30-day window), scaled × 3,000 to 3M active drivers. Two figures are assumptions and are labelled: completion rising from 26% to 50%, and a 50% cut in incentive tickets. The 14-point churn gap is a correlation in the data, which the pilot's control group will test. Console rows come from the first 50-driver sample; names, zones and pain points in the profiles and phone are demo values.</p>
+ </div>
+</section>
+</main>
+
+<script src="../assets/vendor/three.min.js"></script>
+<script src="../assets/vendor/gsap.min.js"></script>
+<script src="../assets/vendor/ScrollTrigger.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const HAS_G=typeof gsap!=='undefined'&&typeof ScrollTrigger!=='undefined';
+let G=null;
+
+/* ================= SOUND ================= */
+const SND={on:false,ctx:null};
+function ac(){if(!SND.ctx){try{SND.ctx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}return SND.ctx}
+function tone(f,d=.12,type='sine',v=.08,slide=0){if(!SND.on)return;const c=ac();if(!c)return;const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=f;if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,c.currentTime+d);g.gain.setValueAtTime(v,c.currentTime);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+d);o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+d)}
+function whoosh(){if(!SND.on)return;const c=ac();if(!c)return;const len=Math.floor(c.sampleRate*.7),b=c.createBuffer(1,len,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);const s=c.createBufferSource();s.buffer=b;const f=c.createBiquadFilter();f.type='bandpass';f.Q.value=1.4;f.frequency.setValueAtTime(250,c.currentTime);f.frequency.exponentialRampToValueAtTime(3200,c.currentTime+.5);const g=c.createGain();g.gain.setValueAtTime(.0001,c.currentTime);g.gain.exponentialRampToValueAtTime(.22,c.currentTime+.18);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+.7);s.connect(f).connect(g).connect(c.destination);s.start()}
+const blip=()=>tone(880,.08,'triangle',.05,1.5);
+const chime=()=>{tone(660,.25,'sine',.08);setTimeout(()=>tone(990,.35,'sine',.07),90);setTimeout(()=>tone(1320,.45,'sine',.05),180)};
+const thud=()=>tone(90,.35,'sine',.25,.5);
+$('#snd').onclick=()=>{SND.on=!SND.on;const c=ac();if(c&&c.state==='suspended')c.resume();$('#snd').classList.toggle('on',SND.on);$('#snd').setAttribute('aria-pressed',SND.on);$('#sndt').textContent=SND.on?'Sound on':'Sound off';if(SND.on)chime()};
+
+/* ================= CURSOR ================= */
+{const c=$('#cur');let x=innerWidth/2,y=innerHeight/2,tx=x,ty=y;
+ addEventListener('pointermove',e=>{tx=e.clientX;ty=e.clientY});
+ const loop=()=>{x+=(tx-x)*.2;y+=(ty-y)*.2;c.style.transform=`translate(${x}px,${y}px)`;requestAnimationFrame(loop)};loop();
+ let lastH=null;
+ document.addEventListener('pointerover',e=>{const h=e.target.closest('a,button,.hov,.stg li,.dr');c.classList.toggle('big',!!h);if(h&&h!==lastH){$('#curt').textContent=h.tagName==='A'?'OPEN':'CLICK';blip()}lastH=h});
+}
+
+/* ================= SPLIT TEXT ================= */
+function split(el,by){const txt=el.textContent.trim(),words=txt.split(/\s+/);el.setAttribute('aria-label',txt);el.innerHTML=words.map(w=>by==='w'?`<span class="w"><span class="ch">${w}</span></span>`:`<span class="w">${[...w].map(c=>`<span class="ch">${c}</span>`).join('')}</span>`).join(' ')}
+$$('.split').forEach(e=>split(e,'c'));$$('.split-w').forEach(e=>split(e,'w'));
+
+const GL='!<>-_\\/[]{}=+*^?#01';
+function scramble(el){if(RM)return;const fin=el.dataset.t||(el.dataset.t=el.textContent);let f=0;const tot=22;clearInterval(el._t);el._t=setInterval(()=>{el.textContent=[...fin].map((c,i)=>i<f/tot*fin.length?c:(c===' '?' ':GL[Math.floor(Math.random()*GL.length)])).join('');if(++f>tot){clearInterval(el._t);el.textContent=fin}},30)}
+function count(el){if(RM||!HAS_G)return;const to=+el.dataset.to;const o={v:0};gsap.to(o,{v:to,duration:1.6,ease:'power3.out',onUpdate:()=>el.textContent=fmt(o.v)})}
+
+/* ================= CONSOLE: real data from DriverOS_Full_Dataset.xlsx ================= */
+const FA=!!document.querySelector('main[dir=rtl]');
+const dg=x=>FA?String(x).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]).replace(/\./g,'٫'):String(x);
+const kT=n=>fmt(Math.round(n/1000))+(FA?' هزار ت':'k T');
+const TX=FA?{
+ city:{MAS:'مشهد',TAB:'تبریز',SHI:'شیراز',ISF:'اصفهان',THR:'تهران'},
+ pain:{fuel:'هزینه سوخت',vehicle_wear:'استهلاک خودرو',incentive_mismatch:'اینسنتیو نامتناسب',low_fare:'کرایه پایین',scheduling:'زمان‌بندی',earnings:'درآمد',support_issue:'پشتیبانی'},
+ src:{support_ticket:'تیکت',survey:'نظرسنجی',interview:'مصاحبه'},
+ tix:{fare_dispute:'اختلاف کرایه',incentive_question:'سؤال اینسنتیو',app_bug:'باگ اپ',document_upload:'آپلود مدرک',payout_issue:'مشکل پرداخت',account_block:'مسدودی حساب'},
+ out:{resolved:'حل شد',unresolved:'حل‌نشده',escalated:'ارجاع شد'},
+ pref:{fuel_discount:'تخفیف سوخت',per_trip_bonus:'پاداش هر سفر',cash:'نقدی',weekly_target:'هدف هفتگی'},
+ time:{weekend:'آخر هفته',night:'شب',morning:'صبح',evening:'عصر'},
+ skip:{reward_too_small:'جایزه کم بود',target_too_high:'هدف خیلی بالا',not_interested:'علاقه نداشت'},
+ fun:{Paid:'پرداخت شد',NotViewed:'دیده نشد',Viewed:'دیده شد',Accepted:'قبول شد'},
+ seg:'نامنظم',risk:{H:'ریسک بالا',M:'ریسک متوسط',L:'ریسک پایین'},
+ d2l:'روز تا خط چرن',rides:'سفر ۳۰ روز / ۳۰ روز قبل',comm:'کمیسیون ۳۰ روز برای اسنپ',eph:'درآمد هر ساعت',net:'درآمد خالص ۳۰ روز',
+ wk:'سفر هفتگی، ۸ هفته اخیر',pains:'pain point ثبت‌شده',tixh:'تیکت‌ها',none:'ندارد',lastinc:'آخرین اینسنتیو',pref2:'ترجیح',feas:'قابل‌دسترس بودن هدف',
+ flagBad:(c,m)=>`پرداخت ${c} بیشتر از کمیسیون ${m} بود`,flagOk:'بدون پرداخت',offer:'آفر پیشنهادی DriverOS',guard:(p)=>`✓ ${p}٪ کمیسیون ماهانه · زیر سقف گارد`,
+ q:'صف اقدام · ۵۹ راننده نزدیک خط ۱۴ روزه',qmore:'+۵۱ راننده دیگر',
+ h0:'هر نقطه یک راننده است: ۱٬۰۰۰ راننده بر اساس روزهای گذشته از آخرین سفر',days:'روز از آخرین سفر',line:'خط چرن ۱۴ روزه',warn:'۵۹ نزدیک خط',churned:'۱۴۷ ریزش‌کرده',active:'فعال',appr:'نزدیک خط',chur:'ریزش‌کرده',
+ h1:'پول اینسنتیو به جای اشتباه رفت',xl:'امتیاز ریسک چرن',yl:'کمیسیون ۳۰ روزه (هزار ت)',a1:'۷۴٪ پول اینسنتیو به رانندگان کم‌ریسک رسید',a2:'۱۸۵ آفر بیشتر از کمیسیون راننده هزینه داشت',lg0:'بدون اینسنتیو',lg1:'اینسنتیو ≤ کمیسیون',lg2:'اینسنتیو > کمیسیون',
+ h2:'یک راننده، از هشدار تا آفر',low:'ریسک پایین',high:'ریسک بالا'
+}:{
+ city:{MAS:'Mashhad',TAB:'Tabriz',SHI:'Shiraz',ISF:'Isfahan',THR:'Tehran'},
+ pain:{fuel:'Fuel cost',vehicle_wear:'Vehicle wear',incentive_mismatch:'Incentive mismatch',low_fare:'Low fares',scheduling:'Scheduling',earnings:'Earnings',support_issue:'Support'},
+ src:{support_ticket:'ticket',survey:'survey',interview:'interview'},
+ tix:{fare_dispute:'Fare dispute',incentive_question:'Incentive question',app_bug:'App bug',document_upload:'Document upload',payout_issue:'Payout issue',account_block:'Account block'},
+ out:{resolved:'resolved',unresolved:'unresolved',escalated:'escalated'},
+ pref:{fuel_discount:'Fuel discount',per_trip_bonus:'Per-trip bonus',cash:'Cash',weekly_target:'Weekly target'},
+ time:{weekend:'weekend',night:'night',morning:'morning',evening:'evening'},
+ skip:{reward_too_small:'reward too small',target_too_high:'target too high',not_interested:'not interested'},
+ fun:{Paid:'paid',NotViewed:'not viewed',Viewed:'viewed',Accepted:'accepted'},
+ seg:'Irregular',risk:{H:'HIGH RISK',M:'MEDIUM RISK',L:'LOW RISK'},
+ d2l:'days to the churn line',rides:'Rides 30d / previous 30d',comm:'Commission to Snapp, 30d',eph:'Earnings per hour',net:'Net income, 30d',
+ wk:'Weekly rides, last 8 weeks',pains:'Reported pain points',tixh:'Tickets',none:'none',lastinc:'Last incentive',pref2:'Prefers',feas:'Target feasibility',
+ flagBad:(c,m)=>`paid ${c}, more than the ${m} commission`,flagOk:'nothing paid',offer:'DriverOS proposed offer',guard:(p)=>`✓ ${p}% of monthly commission · under the guard`,
+ q:'Action queue · 59 drivers near the 14-day line',qmore:'+51 more',
+ h0:'Every dot is a driver: all 1,000, by days since their last trip',days:'days since last trip',line:'14-day churn line',warn:'59 approaching',churned:'147 churned',active:'Active',appr:'Approaching',chur:'Churned',
+ h1:'Incentive money went to the wrong drivers',xl:'Churn risk score',yl:'Commission, 30 days (k T)',a1:'74% of incentive money reached low-risk drivers',a2:'185 offers cost more than the driver earned Snapp',lg0:'No incentive',lg1:'Incentive ≤ commission',lg2:'Incentive > commission',
+ h2:'One driver, from alert to offer',low:'low risk',high:'high risk'
+};
+const D1000=`71,95,0,0,CH;6,33,1184,2430,AL;11,42,228,0,PM;0,23,1584,0,AL;2,15,599,0,AL;1,27,1627,4380,AL;0,37,1702,2260,AL;8,39,311,0,AL;6,31,571,0,AL;16,54,351,0,CM;5,32,1076,0,AL;4,19,1378,3870,AL;0,23,1070,2780,AL;1,31,6730,0,AL;2,27,1473,0,AL;21,67,59,0,CM;4,45,1771,0,AM;1,38,295,0,AL;3,41,1395,0,AM;1,3,139,450,RL;1,32,4535,0,AL;3,40,540,270,AM;1,18,3653,0,AL;0,17,758,1200,AL;4,22,435,520,AL;11,34,339,0,PL;0,22,2187,0,AL;3,26,856,0,AL;36,88,0,0,CH;7,26,18,0,AL;1,31,3477,0,AL;10,36,704,1110,PL;61,94,0,0,CH;5,33,574,0,AL;1,32,1236,0,AL;4,30,1361,0,AL;1,43,5936,0,AM;9,38,287,1780,RL;0,22,1974,0,AL;11,43,977,0,PM;1,6,60,250,AL;2,37,998,0,AL;10,59,1122,0,PM;1,30,1220,0,AL;0,24,1775,0,AL;29,81,130,0,CH;5,38,847,0,AL;0,11,2639,3650,AL;42,91,0,0,CH;26,89,164,0,CH;20,55,45,0,CM;3,39,671,2220,AL;11,43,175,0,PM;2,46,2590,0,AM;16,35,370,2710,CL;1,13,677,0,AL;0,12,1955,0,AL;30,87,88,510,CH;4,14,1098,470,AL;10,49,1215,0,PM;6,32,197,0,AL;2,27,686,2270,AL;1,31,670,0,AL;0,29,862,0,AL;6,17,701,730,AL;2,19,2386,0,AL;0,22,203,2010,AL;2,23,3543,0,AL;3,34,838,0,AL;2,18,1878,0,AL;1,8,1169,0,AL;2,15,1556,5360,AL;2,29,2534,0,AL;4,36,942,2130,AL;5,38,518,0,AL;7,34,191,0,AL;4,29,527,0,AL;35,81,0,0,CH;6,29,630,0,AL;5,36,90,0,AL;0,30,1864,0,AL;10,31,28,0,PL;1,25,3545,5130,AL;0,16,441,0,AL;10,46,247,0,PM;0,31,901,0,AL;1,33,4527,0,AL;4,25,730,0,AL;1,38,591,0,AL;2,18,5593,0,AL;57,83,0,0,CH;12,39,177,0,PL;18,44,683,0,CM;0,12,2087,440,AL;12,50,58,0,PM;2,46,824,0,AM;11,36,251,0,PL;0,20,1392,0,AL;1,20,2580,4380,AL;4,29,485,0,AL;8,26,118,0,RL;0,44,4087,5240,AM;1,26,1499,0,AL;7,46,532,610,AM;7,31,882,4550,AL;0,37,2940,1410,AL;21,63,157,0,CM;0,44,1307,2670,AM;19,71,92,0,CH;9,49,772,340,AM;10,32,219,0,PL;3,29,1822,0,AL;4,24,438,0,AL;19,54,807,480,CM;1,23,2235,0,AL;2,29,394,0,AL;8,35,1385,0,AL;1,29,3560,0,AL;2,18,4898,0,AL;1,38,576,0,AL;2,33,987,1400,AL;5,22,516,260,AL;6,37,735,0,AL;2,18,1899,0,AL;3,48,533,0,AM;3,43,900,0,AM;1,26,2160,0,AL;0,23,2533,2600,AL;3,34,55,0,AL;2,46,2718,1090,AM;0,17,1975,3930,AL;26,91,0,0,CH;2,22,709,0,AL;8,38,567,0,AL;0,25,1385,0,AL;10,33,891,0,PL;1,27,3392,0,AL;2,25,546,0,AL;24,92,150,1640,CH;0,40,1570,2130,AM;5,55,2039,0,AM;3,24,261,200,AL;1,32,2323,0,AL;0,32,2609,0,AL;3,26,560,190,AL;7,26,241,0,AL;2,24,240,0,AL;0,43,3868,680,AM;2,37,3671,590,AL;4,45,966,0,AM;4,19,315,0,AL;1,24,2833,0,AL;5,22,893,1780,AL;1,39,3079,0,AL;5,37,202,1930,AL;2,39,528,2190,AL;23,59,200,0,CM;77,89,0,0,CH;7,27,939,0,AL;12,52,305,0,PM;0,49,468,0,AM;13,48,133,0,PM;3,43,1258,0,AM;2,28,2358,350,AL;1,15,865,0,AL;12,41,270,1590,PM;15,49,351,0,CM;1,26,608,1650,AL;2,53,3261,0,AM;5,29,746,0,RL;1,22,3870,0,AL;4,23,1016,0,AL;1,27,1693,0,AL;0,22,1160,0,AL;9,40,858,1090,AM;0,6,4626,0,AL;26,97,0,0,CH;0,29,1181,0,AL;4,30,1713,1420,AL;13,28,272,1780,PL;4,18,474,7790,RL;0,11,802,810,AL;1,27,1637,0,AL;26,83,17,0,CH;24,73,346,1090,CH;1,30,640,0,AL;6,37,52,0,AL;1,27,2600,0,AL;11,47,486,0,PM;4,38,725,0,AL;10,46,609,0,PM;3,44,1173,2480,AM;1,18,2788,0,AL;2,14,4012,0,AL;5,44,1649,440,AM;5,40,827,0,AM;0,43,1940,780,AM;7,37,560,0,AL;5,19,923,840,AL;0,20,4030,590,AL;3,24,682,4140,AL;1,21,1760,0,AL;10,54,1179,870,PM;4,32,1028,810,AL;2,43,159,0,AM;11,38,853,0,PL;1,28,678,0,AL;1,15,2603,0,AL;3,40,1396,0,AM;23,69,144,0,CM;1,36,1608,0,AL;1,19,4851,0,AL;2,45,202,0,AM;5,40,1433,0,AM;1,33,939,0,AL;10,40,82,0,PM;3,33,1313,670,AL;5,45,278,0,AM;3,25,510,4700,AL;1,0,1181,3790,AL;2,22,1462,0,AL;2,36,4006,0,AL;4,28,2650,0,AL;3,40,822,3400,AM;6,46,1641,0,AM;0,23,1559,0,AL;1,35,1178,0,AL;7,25,576,0,AL;2,24,6139,0,AL;3,36,471,1090,AL;3,33,246,0,AL;10,24,950,0,PL;0,8,1215,0,AL;5,28,1793,2090,AL;4,34,1507,4140,AL;2,19,2619,680,AL;0,21,3935,1120,AL;15,51,184,0,CM;30,74,411,0,CH;3,34,2352,1550,AL;4,26,810,350,AL;3,21,1224,0,AL;14,59,256,0,CM;29,71,213,0,CH;15,33,32,0,CL;1,15,1729,0,AL;9,29,578,0,AL;2,30,2839,0,AL;0,13,99,0,AL;4,26,187,350,AL;1,40,979,0,AM;3,41,717,0,AM;1,37,4504,0,AL;7,45,283,680,AM;7,38,374,0,AL;1,29,975,2270,AL;11,28,400,0,PL;5,42,1312,0,AM;1,25,2472,1110,AL;2,34,4291,0,AL;4,22,1457,0,AL;29,90,280,420,CH;5,36,1826,0,AL;10,32,980,0,PL;5,26,1708,4270,AL;0,27,41,0,AL;0,37,1502,0,AL;16,51,68,0,CM;12,36,151,540,PL;5,20,976,0,AL;4,33,1486,0,AL;5,20,634,0,AL;5,38,1314,0,AL;1,42,4712,0,AM;5,35,501,0,AL;0,11,2270,0,AL;5,21,1480,3390,AL;2,18,351,0,AL;0,28,3127,1270,AL;1,11,1176,0,AL;10,31,218,0,PL;0,23,2801,4380,AL;5,17,1162,0,AL;13,61,87,0,PM;0,41,3380,0,AM;2,18,5461,0,AL;7,21,987,0,AL;2,36,1904,0,AL;3,39,1553,860,AL;6,31,256,0,AL;2,24,4473,0,AL;2,30,1913,0,AL;4,24,394,0,AL;4,40,1342,0,AM;27,51,188,0,CM;2,44,3263,2190,AM;1,38,2853,0,AL;17,57,102,450,CM;24,65,382,0,CM;0,26,425,0,AL;1,35,4534,0,AL;0,31,1577,0,AL;1,31,2125,0,AL;5,10,832,380,AL;3,21,591,0,AL;1,20,0,0,AL;30,73,124,350,CH;5,37,294,520,AL;1,29,1150,3100,AL;0,7,1336,0,AL;86,89,0,0,CH;3,41,770,3930,AM;11,47,520,0,PM;8,36,505,850,AL;1,41,1121,0,AM;4,21,507,0,AL;87,100,0,0,CH;4,30,1827,0,AL;4,23,2079,7000,AL;2,13,3527,1910,AL;1,18,1828,0,AL;1,28,1115,590,AL;0,13,565,0,AL;1,28,3192,0,AL;4,17,536,3520,AL;1,16,3492,3650,AL;5,38,252,0,AL;1,27,4551,0,AL;6,48,181,0,AM;1,29,529,0,AL;8,24,595,0,AL;11,32,45,0,PL;1,26,932,0,AL;2,32,2312,0,AL;26,70,30,0,CH;6,37,976,0,AL;7,22,131,0,AL;27,68,523,0,CM;5,25,1010,8590,AL;5,37,1228,0,AL;7,38,166,0,AL;2,10,1264,0,AL;3,19,882,0,AL;3,25,548,0,AL;23,72,328,0,CH;7,28,788,0,AL;5,31,1251,0,AL;7,40,1478,0,AM;1,16,3561,1410,AL;0,16,890,0,AL;8,47,1033,0,AM;20,58,170,0,CM;2,28,4608,0,AL;0,29,1373,0,AL;67,89,0,0,CH;2,28,929,450,AL;4,52,576,2250,AM;4,39,521,0,AL;7,21,398,0,AL;9,41,163,0,AM;3,29,322,0,RL;0,28,1821,0,AL;29,69,411,0,CM;7,35,416,0,AL;1,26,3894,590,AL;0,42,1589,2130,AM;4,35,544,0,AL;2,26,1683,0,AL;1,17,4993,0,AL;3,31,1224,1780,AL;2,27,3146,0,AL;27,77,478,190,CH;9,38,652,0,AL;29,72,364,1000,CH;3,43,1764,0,AM;3,32,450,2640,AL;2,21,2651,0,AL;1,20,592,0,AL;1,41,448,0,AM;2,32,801,3740,AL;5,33,918,0,AL;4,33,565,0,AL;9,36,965,0,AL;1,30,6052,4160,AL;4,29,2397,0,AL;2,25,1337,0,AL;11,45,1288,0,PM;3,41,1788,0,AM;5,29,1849,3090,AL;0,36,1481,860,AL;2,41,2030,2130,AM;0,21,3226,1340,AL;1,25,1097,0,AL;22,82,382,0,CH;0,34,512,0,AL;2,33,4366,0,AL;8,44,1527,2660,AM;5,21,1405,0,AL;1,38,2087,260,AL;14,49,833,0,CM;0,43,4191,0,AM;1,14,2374,1570,AL;2,41,5081,0,AM;2,40,2455,2660,AM;15,40,245,0,CM;0,31,2530,0,AL;3,22,1772,0,AL;10,53,1330,0,PM;7,38,933,0,AL;14,49,0,0,CM;0,34,621,0,AL;1,40,4070,2600,AM;2,33,2253,0,AL;19,50,123,0,CM;7,35,453,1150,AL;5,17,1541,0,AL;72,88,0,0,CH;2,11,366,0,AL;10,31,1344,0,PL;5,27,945,0,AL;27,82,120,0,CH;2,38,4285,1560,AL;3,28,1576,3790,AL;9,35,1441,0,AL;3,25,695,0,AL;2,35,2515,0,AL;22,42,100,0,CM;1,16,1424,5490,AL;8,15,500,2780,AL;2,22,2382,0,AL;5,19,1058,2030,AL;1,27,764,2480,AL;7,49,85,0,AM;1,27,3544,870,AL;3,31,413,0,AL;6,33,314,1320,AL;9,30,1444,2270,AL;1,14,4743,0,AL;5,35,1600,5360,AL;8,25,0,0,AL;1,22,1324,4410,AL;1,0,781,0,AL;2,22,3874,0,AL;1,20,2813,0,AL;1,21,416,0,AL;28,74,447,0,CH;1,22,1712,0,AL;3,29,855,0,RL;25,65,319,0,CM;14,52,101,0,CM;6,48,265,0,AM;2,31,4079,0,AL;1,27,3922,0,AL;0,5,2228,0,AL;5,35,782,0,AL;18,45,401,1510,CM;16,43,160,0,CM;2,34,1432,0,AL;2,16,609,3170,AL;0,9,2873,0,AL;4,51,1815,2190,AM;5,20,1551,3650,AL;2,38,370,1510,AL;0,37,1925,0,AL;2,29,578,0,AL;30,73,52,0,CH;20,57,162,0,CM;3,31,968,0,AL;1,41,2110,0,AM;4,42,872,0,AM;0,25,1462,0,AL;4,45,377,0,AM;5,40,1438,0,AM;4,19,138,0,AL;2,31,5035,0,AL;6,35,142,0,AL;2,21,3612,0,AL;82,93,0,0,CH;12,36,124,0,PL;4,26,1745,1590,AL;0,16,3925,0,AL;10,43,406,0,PM;25,98,0,0,CH;2,27,3010,1370,AL;4,31,543,0,AL;1,36,1324,0,AL;0,48,1102,0,AM;4,12,708,0,AL;19,64,249,0,CM;5,38,433,0,AL;1,29,1364,0,AL;6,46,382,0,AM;3,37,749,2940,AL;0,24,1891,0,AL;4,27,590,0,AL;0,37,762,0,AL;3,34,815,0,AL;2,47,4163,300,AM;41,85,0,0,CH;7,48,296,0,AM;1,34,2442,0,AL;0,11,675,1320,AL;6,46,151,0,AM;1,19,781,0,AL;11,46,601,0,PM;17,56,215,520,CM;1,26,718,0,AL;1,37,3022,730,AL;0,26,2791,0,AL;0,10,2853,0,AL;2,12,3023,0,AL;0,32,3148,0,AL;5,37,638,0,AL;0,15,1845,0,AL;1,33,1847,0,AL;1,34,1139,1200,AL;2,26,1276,0,AL;9,30,323,0,AL;4,28,306,190,AL;4,41,1237,0,AM;1,27,1098,0,AL;24,48,0,0,CM;5,25,847,0,AL;0,17,1062,5480,AL;34,86,0,0,CH;6,27,569,5030,AL;4,13,712,1780,AL;4,35,2127,530,AL;0,13,3945,700,AL;3,31,1370,1830,AL;4,30,1265,0,AL;3,42,665,1040,AM;1,16,2251,0,AL;8,41,686,1110,AM;2,37,1610,0,AL;0,39,1426,0,AL;0,22,2446,1560,AL;21,73,354,350,CH;26,55,159,0,CM;5,31,1719,0,AL;1,39,1483,0,AL;9,49,565,1200,AM;1,22,677,0,AL;1,32,1385,0,AL;15,42,28,0,CM;4,32,310,0,AL;4,23,1667,0,AL;2,49,764,0,AM;5,33,1113,0,AL;4,10,749,2890,AL;10,42,607,0,PM;0,34,583,1090,AL;19,60,120,190,CM;4,38,489,3460,AL;5,42,913,0,AM;4,49,480,0,RM;2,21,811,880,AL;5,36,463,0,AL;4,64,732,0,AM;1,26,1887,0,AL;1,17,2988,0,AL;1,35,1599,4160,AL;1,17,1433,1090,AL;19,51,0,0,CM;1,31,4898,0,AL;2,29,2552,2640,AL;9,37,1226,0,AL;21,62,327,2220,CM;0,23,1798,1120,AL;0,36,2448,0,AL;7,14,1027,260,AL;4,36,2388,0,AL;1,35,1894,440,AL;21,52,372,190,CM;0,27,3428,7590,AL;0,20,2081,0,AL;10,40,357,0,PM;1,33,4837,0,AL;2,17,417,0,AL;1,24,486,2710,AL;1,25,1333,0,AL;2,19,3429,1420,AL;4,24,574,0,AL;19,52,66,1710,CM;7,30,643,510,AL;7,26,96,0,AL;0,38,4789,1650,AL;2,41,1115,0,AM;2,19,1082,0,AL;2,30,610,2660,AL;2,40,4867,5150,AM;5,56,428,0,AM;1,22,628,7160,AL;0,44,1066,3790,AM;9,28,593,0,AL;0,17,3417,0,AL;4,35,815,0,AL;0,20,2620,260,AL;2,32,3498,0,AL;29,66,404,470,CM;7,36,353,0,AL;1,20,2850,0,AL;36,84,0,0,CH;11,50,1215,350,PM;0,20,628,0,AL;10,67,602,0,PM;4,19,491,270,AL;4,42,769,3740,AM;2,27,3063,0,AL;1,25,832,590,AL;2,47,2401,2270,AM;2,38,2897,3400,AL;5,28,215,520,AL;1,52,3032,0,AM;24,88,0,0,CH;6,36,14,0,AL;7,41,1045,5190,AM;51,80,0,0,CH;2,13,292,0,AL;1,19,2545,0,AL;0,14,862,5070,AL;0,24,3383,2030,AL;3,24,1343,0,AL;10,53,1325,1910,PM;8,40,638,0,AM;1,22,3161,2030,AL;56,98,0,0,CH;2,23,2565,1210,AL;2,43,2665,0,AM;1,40,2041,0,AM;3,21,1102,0,AL;4,30,441,440,AL;1,42,135,0,AM;0,18,238,0,AL;0,23,727,0,AL;7,32,1365,0,AL;1,37,542,0,AL;1,36,553,0,AL;3,21,844,2090,AL;29,86,398,0,CH;2,32,352,0,AL;9,42,0,0,AM;10,39,950,3800,PL;0,33,1508,0,AL;1,25,3153,0,AL;1,34,1409,860,AL;9,37,203,0,AL;5,43,645,3720,AM;0,27,3246,0,AL;4,22,1584,5360,AL;2,44,389,0,AM;0,33,1014,0,AL;5,31,805,0,AL;1,31,477,0,AL;2,24,2222,1200,AL;15,41,40,0,CM;1,19,2621,0,AL;1,14,1043,0,AL;1,25,542,2260,AL;28,71,429,0,CH;5,34,1212,0,AL;4,22,1569,1200,AL;75,80,0,0,CH;22,59,273,0,CM;21,47,413,0,CM;1,20,3951,0,AL;23,71,509,340,CH;1,21,3418,0,AL;3,23,1730,0,AL;28,77,20,0,CH;19,54,560,0,CM;0,31,2190,2010,AL;2,24,984,520,AL;2,40,1818,1400,AM;0,22,1979,0,AL;3,37,1327,3920,AL;2,17,1027,0,AL;27,75,0,0,CH;1,30,1534,0,AL;1,37,1360,0,AL;2,15,1286,0,AL;12,30,507,0,PL;18,48,30,0,CM;2,21,5023,0,AL;25,80,225,0,CH;2,32,2195,1830,AL;0,15,2143,2560,AL;25,63,123,0,CM;28,75,394,0,CH;5,39,825,0,AL;0,20,4856,2470,AL;82,86,0,0,CH;2,17,250,0,AL;9,24,646,0,RL;0,7,1310,590,AL;5,27,812,1410,AL;0,17,1116,0,AL;5,31,1146,470,AL;1,26,2208,0,AL;1,21,4623,0,AL;4,27,528,0,AL;11,34,11,0,PL;2,31,4903,1320,AL;4,56,489,870,AM;7,35,604,0,AL;5,38,893,0,AL;4,13,448,0,AL;1,31,2981,680,AL;2,30,2909,0,AL;1,26,1637,2480,AL;9,44,51,0,AM;2,26,2060,270,AL;22,88,0,0,CH;4,28,1435,0,AL;4,24,681,1550,AL;3,34,318,0,AL;2,48,4156,5960,AM;4,36,1194,0,AL;23,54,31,0,CM;84,93,0,0,CH;1,43,4732,0,AM;5,28,566,0,AL;1,20,1022,0,AL;0,15,3950,0,AL;1,15,1611,0,AL;5,24,2572,0,AL;8,54,289,0,AM;5,21,1193,0,AL;4,17,634,3130,AL;0,27,2267,0,AL;3,31,509,0,AL;1,15,757,0,RL;1,34,498,0,AL;2,29,3779,0,AL;9,57,391,1370,AM;1,32,4887,0,AL;8,10,154,0,AL;1,28,508,0,AL;1,29,2467,280,AL;3,37,808,0,AL;3,19,687,0,AL;5,30,526,0,AL;13,38,417,1370,PL;0,18,1038,0,AL;2,40,659,0,AM;1,40,6043,0,AM;10,47,201,0,PM;3,21,252,0,AL;0,23,2675,2090,AL;3,19,423,0,AL;2,16,3564,0,AL;59,94,0,0,CH;15,40,0,0,CM;61,85,0,0,CH;8,38,106,0,AL;8,35,657,1440,AL;3,28,1238,5320,AL;9,31,1254,3370,RL;3,46,839,0,AM;89,97,0,0,CH;2,41,691,0,AM;16,61,278,2130,CM;4,32,1050,0,AL;11,43,1290,0,PM;5,22,1037,0,AL;2,21,2738,2010,AL;5,37,917,0,AL;2,30,2256,0,AL;0,25,3385,0,AL;30,85,338,270,CH;2,45,2556,2480,AM;2,25,2497,1200,AL;9,34,423,0,AL;9,39,1604,3090,AL;16,43,310,0,CM;17,52,321,0,CM;16,47,0,0,CM;1,25,455,2780,AL;45,80,0,0,CH;4,34,820,0,AL;1,25,3029,0,AL;4,35,438,0,AL;1,43,656,0,AM;3,39,871,3750,AL;0,10,494,0,RL;5,55,1403,0,AM;5,23,912,2640,AL;2,37,496,0,AL;2,51,1313,0,AM;2,42,2158,0,AM;4,41,1136,5190,AM;2,34,3025,0,AL;0,21,3841,0,AL;0,30,2625,0,AL;3,35,146,0,AL;24,61,327,0,CM;2,29,1535,0,AL;4,37,819,0,AL;2,19,4963,0,AL;3,23,1427,0,AL;2,42,400,0,AM;4,19,697,1140,AL;2,25,1274,0,AL;2,32,2270,5360,AL;20,89,0,0,CH;6,27,1177,0,AL;7,37,591,0,AL;1,17,3214,1640,AL;16,54,388,0,CM;1,39,1984,0,AL;9,37,219,0,AL;1,24,3903,590,AL;58,83,0,0,CH;4,25,1337,0,AL;0,27,579,0,AL;5,34,2715,0,AL;13,54,464,0,PM;11,58,311,0,PM;53,84,0,0,CH;38,80,0,0,CH;5,33,585,0,RL;4,24,477,2890,AL;3,31,594,0,AL;2,27,2595,0,AL;9,41,1486,0,AM;15,43,100,790,CM;4,45,506,0,AM;1,15,2492,610,AL;23,53,467,0,CM;30,83,0,0,CH;0,33,3347,2190,AL;3,19,787,1560,AL;1,33,112,0,AL;2,41,1268,0,AM;5,26,1434,0,AL;11,39,377,2560,PL;8,35,283,0,AL;30,73,11,0,CH;0,38,695,680,AL;3,30,830,0,AL;4,21,283,350,AL;0,39,2663,0,AL;14,54,320,0,CM;0,28,2463,1970,AL;1,16,2851,0,AL;26,61,348,0,CM;0,32,3754,0,AL;2,30,1924,0,AL;2,20,2001,2660,AL;2,36,3217,0,AL;2,34,1482,0,AL;5,30,893,450,AL;5,13,1187,0,AL;1,15,1256,0,AL;8,47,288,0,AM;3,20,1853,0,AL;11,43,362,3440,PM;2,34,1516,0,AL;5,21,1608,0,AL;1,18,3111,0,AL;0,26,5373,0,AL;0,18,3657,0,AL;5,35,1165,0,AL;6,41,750,0,AM;2,35,665,590,AL;2,32,1120,0,AL;4,35,283,0,AL;3,16,393,4160,AL;2,17,4098,0,AL;27,77,465,0,CH;10,59,292,2010,PM;3,16,875,0,AL;4,14,532,0,AL;0,30,3356,1570,AL;6,24,99,0,AL;0,49,874,5150,AM;30,86,650,930,CH;35,82,0,0,CH;0,38,883,0,AL;12,42,483,0,PM;1,16,878,0,AL;5,33,50,0,AL;5,40,117,0,AM;1,32,3770,0,AL;2,27,4692,0,AL;1,43,6542,2670,AM;1,28,374,0,AL;7,22,702,0,AL;1,41,3107,3800,AM;0,26,6982,0,AL;1,26,3775,0,AL;30,91,195,0,CH;0,28,1227,0,AL;0,28,4329,5750,AL;7,46,145,0,AM;12,24,199,0,PL;3,29,649,0,AL;19,60,380,3790,CM;5,33,469,0,AL;0,46,4308,0,AM;5,25,168,0,AL;1,39,1190,0,AL;3,30,812,3090,AL;15,39,294,0,CL;26,51,0,0,CM;0,34,316,0,AL;1,57,2180,0,AM;2,33,1141,0,AL;6,35,12,0,AL;0,26,3320,420,AL;2,24,1737,0,AL;35,93,0,0,CH;1,17,4275,0,AL;1,45,3441,0,AM;3,34,401,0,AL;25,65,251,4310,CM;25,70,409,0,CH;1,24,3401,0,AL;6,41,365,510,AM;0,28,2426,0,AL;29,69,68,0,CM;5,36,1965,0,AL;2,24,3395,0,AL;16,47,320,0,CM;1,25,3979,0,AL;2,37,2385,0,AL;59,82,0,0,CH;0,24,2492,0,AL;4,43,330,0,AM;6,33,486,0,RL;2,28,1732,0,AL;0,31,44,0,AL;5,37,858,1200,AL;1,20,3557,0,AL;3,40,836,5070,AM;75,89,0,0,CH;2,27,1188,0,AL;5,23,966,0,AL;11,47,852,0,PM;5,29,1171,0,AL;6,26,439,0,AL;1,29,749,0,AL;2,44,2904,850,AM;28,62,82,0,CM;2,27,1195,0,AL;0,26,3314,0,AL;0,27,1127,0,AL;10,47,727,2530,PM;5,32,1349,250,AL;6,32,198,0,AL;0,26,804,0,AL;7,37,1533,0,AL;4,24,503,400,AL;3,40,1280,0,AM;3,38,616,0,AL;27,80,476,0,CH;0,36,4323,0,AL;30,79,292,670,CH;5,24,515,2440,AL;1,17,595,0,AL;1,27,2273,0,AL;2,32,2395,0,AL;0,40,4673,0,AM;5,43,544,0,AM;5,26,663,0,AL;4,38,499,4550,AL;2,18,1487,0,AL;0,11,878,0,AL;0,38,3266,0,AL;18,69,679,3170,CM;2,25,239,0,AL;20,73,454,1600,CH;55,100,0,0,CH;20,41,255,3650,CM;1,16,4323,0,AL;14,46,379,1110,CM;0,29,1250,3740,AL;3,39,1490,0,AL;1,19,557,4380,AL;1,39,4800,350,AL;2,16,2012,5360,AL;16,33,234,0,CL;7,32,291,0,AL;17,59,22,0,CM;6,37,443,0,RL;1,10,768,870,AL;14,51,395,0,CM;2,33,2363,0,AL;10,31,366,0,PL;0,28,3610,0,AL;4,8,697,0,AL;0,23,2868,270,AL;4,24,2624,0,AL;6,41,339,0,AM;1,47,5286,0,AM;0,35,1474,0,AL;6,45,757,0,AM;6,12,235,1750,AL;10,28,256,1320,PL;2,35,1508,1650,AL`.split(';').map(s=>{const [l,sc,c,k,f]=s.split(',');return {l:+l,s:+sc,c:+c,k:+k,st:f[0],r:f[1]}});
+// four real drivers from the Approaching-14d group; the offer is DriverOS's proposal
+const P={
+ 9000624:{city:'MAS',risk:'M',score:53,r30:59,rp30:63,last:10,to14:4,comm:1325293,eph:93331,net:4392313,gross:6626467,wk:[10,16,16,13,16,15,18,13],pain:[['fuel','support_ticket']],tix:[['app_bug','resolved']],inc:{t:7,w:74000,cost:1910000,fun:'Paid'},pref:'fuel_discount',feas:4,time:'weekend',cost:250000,goal:15,
+  en:{name:'Driver 624',offer:'Fuel discount on your next 15 trips',why:'You told us fuel is your biggest cost.',type:'Fuel discount',venture:'a fuel partner'},
+  fa:{name:'راننده ۶۲۴',offer:'تخفیف سوخت روی ۱۵ سفر بعدی',why:'گفته بودی سوخت بیشترین هزینه‌ات است.',type:'تخفیف سوخت',venture:'یک شریک سوخت'}},
+ 9000419:{city:'TAB',risk:'L',score:31,r30:73,rp30:68,last:10,to14:4,comm:1343532,eph:373203,net:7107239,gross:8956881,wk:[16,16,15,22,19,14,17,21],pain:[['low_fare','survey'],['incentive_mismatch','interview'],['vehicle_wear','support_ticket'],['scheduling','support_ticket']],tix:[],inc:{t:2,w:27000,cost:0,fun:'NotViewed',skip:'reward_too_small'},pref:'per_trip_bonus',feas:1,time:'night',cost:170000,goal:17,
+  en:{name:'Driver 419',offer:'+10k Toman on every trip this week, no target',why:'Last offer felt too small. This one pays from your first trip.',type:'Per-trip bonus',venture:null},
+  fa:{name:'راننده ۴۱۹',offer:'۱۰ هزار تومان روی هر سفر این هفته، بدون هدف',why:'آفر قبلی برایت کم بود. این یکی از همان سفر اول پرداخت می‌شود.',type:'پاداش هر سفر',venture:null}},
+ 9000764:{city:'SHI',risk:'M',score:43,r30:58,rp30:61,last:11,to14:3,comm:1290233,eph:153599,net:4510718,gross:6451166,wk:[15,8,15,14,14,15,17,13],pain:[['incentive_mismatch','survey']],tix:[['fare_dispute','escalated']],inc:{t:9,w:68000,cost:0,fun:'NotViewed',skip:'reward_too_small'},pref:'cash',feas:2,time:'weekend',cost:200000,goal:12,
+  en:{name:'Driver 764',offer:'200k Toman cash after 12 weekend trips, and your fare dispute reviewed today',why:'Your escalated fare dispute is still open, and past rewards felt too small.',type:'Cash reward + support call',venture:null},
+  fa:{name:'راننده ۷۶۴',offer:'۲۰۰ هزار تومان نقد بعد از ۱۲ سفر آخر هفته، و بررسی اختلاف کرایه‌ات همین امروز',why:'اختلاف کرایه‌ات هنوز باز است و جایزه‌های قبلی کم بودند.',type:'جایزه نقدی + تماس پشتیبانی',venture:null}},
+ 9000604:{city:'MAS',risk:'M',score:50,r30:68,rp30:92,last:11,to14:3,comm:1215013,eph:73973,net:5872515,gross:8100092,wk:[25,22,18,18,19,14,17,12],pain:[['vehicle_wear','support_ticket']],tix:[],inc:{t:2,w:35000,cost:350000,fun:'Paid'},pref:'cash',feas:5,time:'weekend',cost:300000,goal:20,
+  en:{name:'Driver 604',offer:'Half-price Carfix service after 20 trips',why:'Your trips fell 26% and you reported wear on your car.',type:'Carfix service discount',venture:'Carfix'},
+  fa:{name:'راننده ۶۰۴',offer:'سرویس کارفیکس نیم‌بها بعد از ۲۰ سفر',why:'سفرهایت ۲۶٪ کم شده و استهلاک ماشین را گزارش داده‌ای.',type:'تخفیف سرویس کارفیکس',venture:'کارفیکس'}}
+};
+const Q=[[9000419,'TAB',4,1343532,'low_fare'],[9000408,'ISF',4,1330299,'fuel'],[9000624,'MAS',4,1325293,'fuel'],[9000764,'SHI',3,1290233,'incentive_mismatch'],[9000387,'THR',3,1287997,null],[9000604,'MAS',3,1215013,'vehicle_wear'],[9000060,'MAS',4,1214715,'incentive_mismatch'],[9000203,'THR',4,1178537,null]];
+const IDS=Object.keys(P).map(Number);
+let cur=9000624;
+const L=p=>P[p][FA?'fa':'en'];
+
+/* step 0: unit histogram of all 1,000 drivers */
+function figHist(){const el=$('#hist');if(!el)return;const draw=()=>{const W=el.clientWidth,H=el.clientHeight;if(W<60||H<60)return;
+ const Lm=8,Rm=8,T=34,B=34,nb=31,bw=(W-Lm-Rm)/nb;const bins=[...Array(nb)].map(()=>[]);D1000.forEach(d=>bins[Math.min(d.l,30)].push(d));
+ bins.forEach(b=>b.sort((a,c)=>'ARPC'.indexOf(a.st)-'ARPC'.indexOf(c.st)));
+ const per=Math.max(1,Math.floor(bw/7)),sz=Math.min(6,(bw-1)/per-1);const rowsMax=Math.max(...bins.map(b=>Math.ceil(b.length/per)));const rh=Math.min(sz+1,(H-T-B)/rowsMax);const s=Math.max(1.5,rh-1);
+ const col={A:'#19e07a',R:'#8fd3ff',P:'#ffe14d',C:'#ff4433'};const X=i=>FA?W-Rm-(i+1)*bw:Lm+i*bw;
+ let g=`<rect x="${Math.min(X(10),X(13))}" y="${T-10}" width="${bw*4}" height="${H-T-B+10}" fill="#ffe14d" opacity=".08"/>`;
+ bins.forEach((b,i)=>b.forEach((d,j)=>{const cx=X(i)+(j%per)*(s+1)+ (bw-per*(s+1))/2,cy=H-B-(Math.floor(j/per)+1)*rh;g+=`<rect x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" width="${s.toFixed(1)}" height="${s.toFixed(1)}" rx="1" fill="${col[d.st]}"/>`}));
+ const lx=FA?X(14)+bw:X(14);g+=`<line x1="${lx}" x2="${lx}" y1="${T-18}" y2="${H-B+6}" stroke="#fff" stroke-width="2" stroke-dasharray="6 5"/>`;
+ g+=`<text x="${lx+(FA?-8:8)}" y="${T-4}" text-anchor="${FA?'end':'start'}" style="fill:#fff;font-weight:700">${TX.line}</text>`;
+ g+=`<text x="${X(11.5)+bw/2}" y="${H-B-Math.ceil(26/per)*rh-14}" text-anchor="middle" style="fill:#ffe14d;font-weight:700">${TX.warn}</text>`;
+ g+=`<text x="${X(22)+bw/2}" y="${H-B-Math.ceil(10/per)*rh-14}" text-anchor="middle" style="fill:#ff4433;font-weight:700">${TX.churned}</text>`;
+ [0,7,14,21,30].forEach(v=>g+=`<text x="${X(v)+bw/2}" y="${H-B+20}" text-anchor="middle">${v===30?(FA?'۳۰+':'30+'):dg(v)}</text>`);
+ g+=`<text x="${FA?Lm:W-Rm}" y="${H-4}" text-anchor="${FA?'start':'end'}">${TX.days}</text>`;
+ el.innerHTML=`<svg>${g}</svg>`};const ro=new ResizeObserver(draw);ro.observe(el)}
+
+/* step 1: commission vs churn risk, coloured by incentive outcome */
+function figScat(){const el=$('#scat');if(!el)return;const draw=()=>{const W=el.clientWidth,H=el.clientHeight;if(W<60||H<60)return;
+ const Lm=FA?16:56,Rm=FA?56:16,T=16,B=40,ym=7000;const x=v=>FA?W-Rm-(W-Lm-Rm)*v/100:Lm+(W-Lm-Rm)*v/100,y=v=>H-B-(H-T-B)*Math.min(v,ym)/ym;
+ let g='';[0,2000,4000,6000].forEach(v=>{g+=`<line x1="${Lm}" x2="${W-Rm}" y1="${y(v)}" y2="${y(v)}" stroke="#1d3328"/><text x="${FA?W-Rm+8:Lm-8}" y="${y(v)+4}" text-anchor="${FA?'start':'end'}">${fmt(v)}</text>`});
+ [0,25,50,75,100].forEach(v=>g+=`<text x="${x(v)}" y="${H-B+18}" text-anchor="middle">${dg(v)}</text>`);
+ g+=`<text x="${(Lm+W-Rm)/2}" y="${H-4}" text-anchor="middle">${TX.xl} →</text>`;
+ const grp=[D1000.filter(d=>!d.k),D1000.filter(d=>d.k&&d.k<=d.c),D1000.filter(d=>d.k>d.c)];
+ grp[0].forEach(d=>g+=`<circle cx="${x(d.s).toFixed(1)}" cy="${y(d.c).toFixed(1)}" r="2.6" fill="#3c5a4b"/>`);
+ grp[1].forEach(d=>g+=`<circle cx="${x(d.s).toFixed(1)}" cy="${y(d.c).toFixed(1)}" r="4" fill="#19e07a"/>`);
+ grp[2].forEach(d=>g+=`<circle cx="${x(d.s).toFixed(1)}" cy="${y(d.c).toFixed(1)}" r="4.5" fill="none" stroke="#ff4433" stroke-width="2"/>`);
+ el.innerHTML=`<svg>${g}</svg>`};const ro=new ResizeObserver(draw);ro.observe(el)}
+
+/* step 2: queue + live profile */
+function drawQueue(){$('#queue').innerHTML=`<div class="qh mono">${TX.q}</div>`+Q.map(([id,c,d,m,p])=>`<div class="qr ${P[id]?'can':''} ${id===cur?'sel':''}" data-id="${id}"><span class="qid" dir="ltr">${String(id).slice(-3)}</span><span>${TX.city[c]||c}<br><small>${p?TX.pain[p]:'—'}</small></span><span class="qd"><b>${dg(d)}</b><small>${FA?'روز':'days'}</small></span><span class="qm">${kT(m)}</span></div>`).join('')+`<div class="qr more m">${TX.qmore}</div>`;
+ $$('#queue .qr.can').forEach(e=>e.onclick=()=>{stopRot();pick(+e.dataset.id)})}
+function ring(s,col){const C=2*Math.PI*27;return `<div class="ring"><svg viewBox="0 0 66 66"><circle cx="33" cy="33" r="27" fill="none" stroke="#1d3328" stroke-width="7"/><circle cx="33" cy="33" r="27" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-s/100)}"/></svg><b>${dg(s)}</b></div>`}
+function profile(){const p=P[cur],l=L(cur),mx=Math.max(...p.wk),inc=p.inc,bad=inc.cost>p.comm;
+ return `<div class="pc"><div class="top"><div><div class="id"><span dir="ltr">${cur}</span></div><div style="margin-top:6px"><span class="tag ${p.risk==='L'?'lo':'md'}">${TX.risk[p.risk]}</span> <span class="m" style="font-size:13px">${TX.city[p.city]} · ${TX.seg}</span></div></div>
+ <div class="cd"><b class="y">${dg(p.to14)}</b><span>${TX.d2l}</span></div>${ring(p.score,p.risk==='L'?'#8fd3ff':'#ffe14d')}</div>
+ <div class="pgrid"><div>
+  <div class="facts"><div><b>${dg(p.r30)} / ${dg(p.rp30)}</b><span>${TX.rides}</span></div><div><b class="g">${kT(p.comm)}</b><span>${TX.comm}</span></div><div><b>${kT(p.eph)}</b><span>${TX.eph}</span></div><div><b>${kT(p.net)}</b><span>${TX.net}</span></div></div>
+  <div class="m sm">${TX.wk}</div><div class="weeks" dir="ltr">${p.wk.map((v,i)=>`<i class="${i===7?'now':''}" style="height:${v/mx*100}%"><em>${dg(v)}</em></i>`).join('')}</div>
+ </div><div>
+  <div class="row"><span class="m sm">${TX.pains}</span><div class="chips">${p.pain.map(([k,s])=>`<span class="chip">${TX.pain[k]} <small>${TX.src[s]}</small></span>`).join('')}</div></div>
+  <div class="row"><span class="m sm">${TX.tixh}</span><div class="chips">${p.tix.length?p.tix.map(([k,o])=>`<span class="chip ${o==='resolved'?'':'warn'}">${TX.tix[k]} <small>${TX.out[o]}</small></span>`).join(''):`<span class="m sm">${TX.none}</span>`}</div></div>
+  <div class="row"><span class="m sm">${TX.lastinc}</span><div class="sm">${FA?`هدف ${dg(inc.t)} سفر، جایزه ${kT(inc.w)}`:`${inc.t} trips for ${kT(inc.w)}`} · ${TX.fun[inc.fun]}${inc.skip?` (${TX.skip[inc.skip]})`:''}<br><b class="${bad?'r':'m'}">${inc.cost?(bad?'✕ '+TX.flagBad(kT(inc.cost),kT(p.comm)):'✓ '+kT(inc.cost)):TX.flagOk}</b></div></div>
+  <div class="row"><span class="m sm">${TX.pref2}</span><div class="sm">${TX.pref[p.pref]} · ${TX.time[p.time]} · ${TX.feas} ${dg(p.feas)}/${dg(5)}</div></div>
+ </div></div>
+ <div class="recm"><div class="mono g">${TX.offer}</div><b>${l.offer}</b><div class="gbar"><i style="width:${Math.max(3,p.cost/p.comm*100)}%"></i></div><div class="ok">${kT(p.cost)} / ${kT(p.comm)} · ${TX.guard(dg(Math.round(p.cost/p.comm*100)))}</div></div></div>`}
+function renderDeck(anim){const d=$('#deck');if(!d)return;d.innerHTML=profile();if(anim&&HAS_G&&!RM)gsap.fromTo(d.firstChild,{rotationY:FA?70:-70,x:FA?-80:80,opacity:0},{rotationY:0,x:0,opacity:1,duration:.8,ease:'expo.out'})}
+let rot=null;
+function startRot(){clearInterval(rot);rot=setInterval(()=>pick(IDS[(IDS.indexOf(cur)+1)%IDS.length],true),5000)}
+function stopRot(){clearInterval(rot)}
+let cstep=-1;
+function setStep(i){if(i===cstep)return;cstep=i;$$('#csteps li').forEach(l=>l.classList.toggle('on',+l.dataset.i===i));$$('.cv').forEach(v=>{const on=+v.dataset.i===i;v.classList.toggle('on',on);if(HAS_G){gsap.killTweensOf(v);gsap.set(v,{clearProps:'opacity,transform'});if(on&&!RM)gsap.fromTo(v,{opacity:0,y:30,scale:.98},{opacity:1,y:0,scale:1,duration:.6,ease:'power3.out',clearProps:'opacity,transform'})}});blip();if(G)G.pulse()}
+$$('#csteps li').forEach(l=>l.onclick=()=>setStep(+l.dataset.i));
+
+/* ================= PHONE ================= */
+function renderWho(){$('#who').innerHTML=IDS.map(id=>`<button class="${id===cur?'on':''}" data-id="${id}">${L(id).name} · ${TX.city[P[id].city]} <b>${TX.pain[P[id].pain[0][0]]}</b></button>`).join('');$$('#who button').forEach(b=>b.onclick=()=>{stopRot();pick(+b.dataset.id)})}
+function renderPhone(anim){const p=P[cur],l=L(cur);
+ $('#pname').textContent=l.name;$('#pearn').textContent=kT(p.gross);$('#ptrips').textContent=dg(p.r30);$('#ptxt').textContent=(FA?'یک آفر مخصوص تو: ':'An offer picked for you: ')+l.type;
+ $('#ottl').textContent=l.offer;$('#owhy').textContent=l.why;$('#oval').textContent=(FA?'ارزش حدود ':'Worth about ')+kT(p.cost);
+ const done=Math.round(p.goal*.35);$('#oprog').textContent=FA?`${dg(done)} از ${dg(p.goal)} سفر`:`${done}/${p.goal} TRIPS`;$('#obar').style.width=done/p.goal*100+'%';
+ const c=$('#cta');c.textContent=FA?'فعال‌سازی آفر':'Activate offer';c.classList.remove('done');
+ $('#awhy').innerHTML=FA?`<b dir="ltr">${cur}</b>، ${TX.city[p.city]}. آخرین سفر ${dg(p.last)} روز پیش؛ ${dg(p.to14)} روز تا خط چرن. امتیاز ریسک ${dg(p.score)}. (داده واقعی)`:`<b>${cur}</b>, ${TX.city[p.city]}. Last trip ${p.last} days ago, ${p.to14} days to the churn line. Risk score ${p.score}. (Real data)`;
+ $('#afit').innerHTML=FA?`pain point <b>${TX.pain[p.pain[0][0]]}</b> از ${TX.src[p.pain[0][1]]}؛ ترجیح راننده: ${TX.pref[p.pref]}. ${l.type}${l.venture?`، با مشارکت ${l.venture}`:''}.`:`Pain point <b>${TX.pain[p.pain[0][0]]}</b> from a ${TX.src[p.pain[0][1]]}; prefers ${TX.pref[p.pref].toLowerCase()}. ${l.type}${l.venture?`, co-funded with ${l.venture}`:''}.`;
+ $('#gbar').style.width=Math.max(3,p.cost/p.comm*100)+'%';$('#gcost').textContent=kT(p.cost);$('#gcon').textContent=kT(p.comm);
+ $('#gpct').innerHTML=FA?`<b class="g">✓ ${dg(Math.round(p.cost/p.comm*100))}٪ کمیسیون ماهانه.</b> ارسال می‌شود.`:`<b class="g">✓ ${Math.round(p.cost/p.comm*100)}% of monthly commission.</b> Ships.`;
+ if(anim&&HAS_G&&!RM){gsap.killTweensOf('#push');gsap.fromTo('#push',{y:'-160%'},{y:'0%',duration:.6,ease:'back.out(1.6)',delay:.2});gsap.to('#push',{y:'-160%',duration:.5,delay:2.8,ease:'power2.in'});gsap.fromTo('#oc',{scale:.85,rotation:-4,opacity:0},{scale:1,rotation:0,opacity:1,duration:.7,ease:'elastic.out(1,.6)'})}
+}
+$('#cta').onclick=()=>{const c=$('#cta');c.textContent=FA?'فعال شد ✓ هفته خوبی داشته باشی':'Activated ✓ Good luck this week';c.classList.add('done');chime();if(HAS_G&&!RM)gsap.fromTo('#phone',{rotation:-3},{rotation:0,duration:.8,ease:'elastic.out(1,.3)'})};
+$('#cta').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#cta').click()}};
+function pick(id,auto){cur=id;drawQueue();renderDeck(true);renderWho();renderPhone(true);if(!auto)blip()}
+
+function fillConsole(){$('#h0').textContent=TX.h0;$('#h1').textContent=TX.h1;$('#h2').textContent=TX.h2;
+ $('#lg0').innerHTML=`<span><i style="background:#19e07a"></i>${TX.active}</span><span><i style="background:#ffe14d"></i>${TX.appr}</span><span><i style="background:#ff4433"></i>${TX.chur}</span>`;
+ $('#lg1').innerHTML=`<span><i style="background:#3c5a4b"></i>${TX.lg0}</span><span><i style="background:#19e07a"></i>${TX.lg1}</span><span><i style="background:transparent;box-shadow:inset 0 0 0 2px #ff4433;border-radius:50%"></i>${TX.lg2}</span>`;
+ $('#ann').innerHTML=`<b class="y">${TX.a1}</b><br><b class="r">${TX.a2}</b><br><span class="m">${FA?'محور افقی: امتیاز ریسک چرن · محور عمودی: کمیسیون ۳۰ روزه (هزار ت)':'x: churn risk score · y: commission, 30 days (k T)'}</span>`}
+
+/* ================= IMPACT DOTS ================= */
+{let h='',s=42;const rnd=()=>(s=s*16807%2147483647)/2147483647;const bad=new Set();while(bad.size<185)bad.add(Math.floor(rnd()*291));for(let i=0;i<291;i++)h+=`<i class="dot ${bad.has(i)?'bad':''}" ${bad.has(i)?'data-b="1"':''}></i>`;$('#dots').innerHTML=h}
+let guard=null;
+function guardOn(on){if(on===guard)return;guard=on;$('#swap').classList.toggle('flip',on);$$('.dot[data-b]').forEach((d,i)=>setTimeout(()=>{d.classList.toggle('blk',guard);d.classList.toggle('bad',!guard)},RM?0:i*4));if(on)thud();else tone(220,.2,'sawtooth',.03)}
+
+/* ================= AI ================= */
+const AI=[
+ {k:'Build',h:'AI built the console and the service',l:['Data model, churn score and business guard written with AI in hours','Dashboard, live profile and offer cards generated and iterated with the team','The same code becomes the service behind the driver app'],a:['Weeks for a dev squad','Hackathon days, 4 people']},
+ {k:'Maintain',h:'AI maintains the system and its data',l:['Flags broken or contradictory data before it reaches a score','Updates the catalog when a venture changes its price','Explains every change in plain language for ops'],a:['Manual QA and reports','Automatic checks, every run']},
+ {k:'Agile RFM',h:'Segments re-cut every day, per driver',l:['Recency: days since the last completed trip','Frequency: trips against the driver\'s own normal week','Monetary: monthly profit to Snapp, the ceiling for any offer'],a:['Quarterly segments','Daily, per driver']},
+ {k:'Live offers',h:'A live offer for every driver',l:['Matches the pain point to the venture that fixes it','Prices every option against that driver\'s monthly profit','Sends the best passing offer to the app, or to an agent'],a:['One campaign for all','One offer per driver']},
+ {k:'Live data',h:'Learns from every outcome',l:['Tracks activation, completion and 14-day retention','Feeds results back into the score and each offer\'s lift','Keeps profiles and dashboards live as trips stream in'],a:['Post-campaign report','Live feedback loop']}
+];
+$('#stg').innerHTML=AI.map((x,i)=>`<li data-i="${i}">${x.k}</li>`).join('');
+$('#panes').innerHTML=AI.map((x,i)=>`<div class="pane" data-i="${i}"><div class="mono">STAGE ${i+1} / 5 · ${x.k.toUpperCase()}</div><h3>${x.h}</h3><ul>${x.l.map(t=>`<li>${t}</li>`).join('')}</ul><div class="vs"><div><span>BEFORE</span>${x.a[0]}</div><div class="w2"><span>WITH DRIVEROS AI</span><b>${x.a[1]}</b></div></div></div>`).join('');
+let aiCur=-1;
+function setAI(i,quiet){if(i===aiCur)return;aiCur=i;$$('#stg li').forEach(l=>l.classList.toggle('on',+l.dataset.i===i));$$('.pane').forEach(p=>{const on=+p.dataset.i===i;p.classList.toggle('on',on);if(on&&!quiet&&HAS_G&&!RM){gsap.fromTo(p.querySelector('h3'),{x:i%2?120:-120,opacity:0,skewX:i%2?-12:12},{x:0,opacity:1,skewX:0,duration:.7,ease:'expo.out'});gsap.fromTo(p.querySelectorAll('li,.vs>div'),{y:40,opacity:0},{y:0,opacity:1,stagger:.06,duration:.5,delay:.1,ease:'power3.out'});scramble(p.querySelector('.mono'))}});if(!quiet){blip();if(G)G.pulse()}}
+$$('#stg li').forEach(l=>l.onclick=()=>setAI(+l.dataset.i));
+
+/* ================= FLOW ================= */
+const FLOW=[
+ {p:0,h:'Data in',t:'Trips, earnings, tickets, incentives and journey events stream in.',g:'One live record per driver'},
+ {p:20,h:'Risk detected',t:'Trip drop + idle days give a churn score. 7+ idle days are flagged.',g:'A week of early warning'},
+ {p:40,h:'Segmented',t:'Agile RFM, journey style and pain point put each driver in a segment.',g:'Ops sees why, not just who'},
+ {p:60,h:'Offer built',t:'AI picks the venture offer and costs it against monthly profit.',g:'No offer can lose money'},
+ {p:80,h:'Delivered',t:'One-click approval or auto-send. Push and in-app card.',g:'Fewer agent hours per case'},
+ {p:100,h:'Kept & learned',t:'Completion and 14-day retention flow back into the model.',g:'Lower churn, more profit'}
+];
+$('#steps').innerHTML=FLOW.map((f,i)=>`<div class="step" data-i="${i}"><div class="n">${f.p}</div><div><h3>${f.h}</h3><p>${f.t}</p><div class="got">→ ${f.g}</div></div></div>`).join('');
+const roadp=$('#roadp'),RL=roadp.getTotalLength();roadp.style.strokeDasharray=RL;roadp.style.strokeDashoffset=RL;
+let lastAct=-1;
+function setFlow(v){$('#cnt').textContent=Math.round(v);roadp.style.strokeDashoffset=RL*(1-v/100);const act=FLOW.reduce((a,f,i)=>v>=f.p?i:a,0);$$('.step').forEach(s=>{const i=+s.dataset.i;s.classList.toggle('on',i<=act);s.classList.toggle('now',i===act)});if(act!==lastAct){lastAct=act;tone(300+act*120,.15,'square',.03)}}
+
+/* ================= WEBGL SWARM ================= */
+if(typeof THREE!=='undefined'){try{G=(()=>{
+ const N=innerWidth<700?2600:5200;
+ const cv=$('#gl'),ren=new THREE.WebGLRenderer({canvas:cv,antialias:false,alpha:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));
+ const scn=new THREE.Scene(),cam=new THREE.PerspectiveCamera(55,1,.1,200);cam.position.z=30;
+ let s=11;const R=()=>(s=s*16807%2147483647)/2147483647,gs=()=>(R()+R()+R()-1.5)/1.5;
+ const F=[];const mk=fn=>{const a=new Float32Array(N*3);for(let i=0;i<N;i++){const p=fn(i);a[i*3]=p[0];a[i*3+1]=p[1];a[i*3+2]=p[2]}return a};
+ F.push(mk(i=>{const arm=i%3,r=Math.pow(R(),.6)*15+.8,a=r*.42+arm*2.094+gs()*.35;return [Math.cos(a)*r,gs()*.8,Math.sin(a)*r]}));
+ const cols=100,rows=Math.ceil(N/cols);F.push(mk(i=>{const c=i%cols,r=Math.floor(i/cols);return [(c/(cols-1)-.5)*46,(r/(rows-1)-.5)*28,-10+Math.sin(c*.25)*.6]}));
+ F.push(mk(()=>{const a=R()*6.283,b=R()*6.283,rr=1.6*Math.sqrt(R());return [Math.cos(a)*(14+Math.cos(b)*rr),Math.sin(a)*(14+Math.cos(b)*rr)*.62,Math.sin(b)*rr-4]}));
+ const H=[3,5,4,7,6,9,8,11,10,13,12,15];F.push(mk(i=>{const k=i%12;return [(k-5.5)*3.4+gs()*.7,-10+R()*H[k]*1.4,gs()*.7-2]}));
+ F.push(mk(i=>{const y=1-(i/(N-1))*2,rr=Math.sqrt(1-y*y),t=i*2.39996,n=9+gs()*.6;return [Math.cos(t)*rr*n+8,y*n,Math.sin(t)*rr*n]}));
+ F.push(mk(i=>{const t=i/N,a=t*Math.PI*30;const rr=7+gs()*.5;return [Math.cos(a)*rr,Math.sin(a)*rr,-70+t*95]}));
+ F.push(mk(()=>{const u=R()*2-1,a=R()*6.283,rr=Math.sqrt(1-u*u),n=17+gs()*2;return [Math.cos(a)*rr*n,u*n,Math.sin(a)*rr*n]}));
+ const geo=new THREE.BufferGeometry(),pos=new Float32Array(F[0]),risk=new Float32Array(N),ph=new Float32Array(N);
+ for(let i=0;i<N;i++){risk[i]=R()<.15?1:0;ph[i]=R()*6.283}
+ geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('risk',new THREE.BufferAttribute(risk,1));geo.setAttribute('phase',new THREE.BufferAttribute(ph,1));
+ const U={uTime:{value:0},uDrift:{value:1},uRed:{value:1},uSize:{value:2.4},uPulse:{value:0}};
+ const mat=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+  vertexShader:`attribute float risk;attribute float phase;uniform float uTime,uDrift,uSize,uRed,uPulse;varying vec3 vC;varying float vA;
+  void main(){vec3 p=position;float w=.5+.5*sin(uTime*.9+phase);p+=normalize(p+vec3(.001))*risk*uDrift*w*3.5;p+=vec3(sin(uTime*.6+phase),cos(uTime*.5+phase*1.3),0.)*.12;
+  p*=1.+uPulse*.08*sin(phase*3.+uTime*6.);vec4 mv=modelViewMatrix*vec4(p,1.);gl_PointSize=uSize*(1.+risk*.8*uRed)*(34./-mv.z);gl_Position=projectionMatrix*mv;
+  vec3 gr=vec3(.1,.88,.48);vec3 rd=vec3(1.,.27,.2);vC=mix(gr,rd,risk*uRed*mix(1.,w,uDrift));vA=.55+.45*risk*uRed;}`,
+  fragmentShader:`varying vec3 vC;varying float vA;void main(){float r=length(gl_PointCoord-.5);if(r>.5)discard;gl_FragColor=vec4(vC,smoothstep(.5,.0,r)*vA);}`});
+ const pts=new THREE.Points(geo,mat);scn.add(pts);
+ let target=0,mx=0,my=0;
+ const cfg=[{d:1,r:1},{d:0,r:.6},{d:0,r:0},{d:0,r:1},{d:0,r:0},{d:0,r:0},{d:.6,r:.5}];
+ addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5});
+ const size=()=>{const w=innerWidth,h=innerHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();cam.position.z=w<700?44:30};size();addEventListener('resize',size);
+ const clk=new THREE.Clock();
+ const loop=()=>{const t=clk.getElapsedTime();U.uTime.value=t;const tg=F[target],k=RM?1:.045;for(let i=0;i<N*3;i++)pos[i]+=(tg[i]-pos[i])*k;geo.attributes.position.needsUpdate=true;
+  U.uDrift.value+=(cfg[target].d-U.uDrift.value)*.05;U.uRed.value+=(cfg[target].r-U.uRed.value)*.05;U.uPulse.value*=.95;
+  const flat=target===1||target===5;
+  pts.rotation.y+=((flat?0:t*.06)-pts.rotation.y)*.05;
+  pts.rotation.x+=((target===1?-.45:0)+my*.3-pts.rotation.x)*.05;
+  pts.rotation.z+=((target===5?t*.25:-mx*.2)-pts.rotation.z)*.05;
+  ren.render(scn,cam);requestAnimationFrame(loop)};loop();
+ return {set:i=>{target=i},pulse:()=>{U.uPulse.value=1}};
+})()}catch(e){G=null}}
+
+/* ================= SCROLL CHOREOGRAPHY ================= */
+const scenes=$$('.scene');
+function onEnter(sc){$('#secname').textContent=sc.dataset.name;if(G)G.set(+sc.dataset.form);sc.querySelectorAll('.scr').forEach(scramble)}
+if(HAS_G){
+ gsap.registerPlugin(ScrollTrigger);
+ scenes.forEach(sc=>ScrollTrigger.create({trigger:sc,start:'top 55%',end:'bottom 45%',onEnter:()=>{onEnter(sc);whoosh()},onEnterBack:()=>{onEnter(sc);whoosh()}}));
+ ScrollTrigger.create({start:0,end:'max',onUpdate:s=>$('#prog').style.width=(s.progress*100)+'%'});
+ if(!RM){
+  const hc=$$('#hero .mega .ch');
+  gsap.from(hc,{x:()=>gsap.utils.random(-900,900),y:()=>gsap.utils.random(-600,600),rotation:()=>gsap.utils.random(-180,180),scale:()=>gsap.utils.random(.2,3),opacity:0,duration:1.6,ease:'expo.out',stagger:.05,delay:.2});
+  gsap.from('.ai-badge',{scale:0,rotation:-400,duration:1.4,ease:'elastic.out(1,.5)',delay:1.1});
+  gsap.from('#hero .herosub .ch',{yPercent:120,opacity:0,stagger:.04,duration:.9,ease:'power4.out',delay:1});
+  gsap.from('#hero .fade-up,#hero .cue,.sticker',{y:40,opacity:0,duration:1,delay:1.4});
+  gsap.to('#hero .mega',{scrollTrigger:{trigger:'#hero',start:'top top',end:'bottom top',scrub:true},yPercent:-35,scale:.88,opacity:.1});
+  $$('.scene:not(#hero) .split-w').forEach(h=>gsap.from(h.querySelectorAll('.ch'),{scrollTrigger:{trigger:h,start:'top 85%'},yPercent:110,rotation:()=>gsap.utils.random(-14,14),opacity:0,stagger:.05,duration:.9,ease:'power4.out'}));
+  $$('.scene:not(#hero) .split').forEach(h=>gsap.from(h.querySelectorAll('.ch'),{scrollTrigger:{trigger:h,start:'top 85%'},y:()=>gsap.utils.random(-300,300),x:()=>gsap.utils.random(-400,400),rotation:()=>gsap.utils.random(-90,90),opacity:0,stagger:.03,duration:1.2,ease:'expo.out'}));
+  $$('.no').forEach(n=>gsap.from(n,{scrollTrigger:{trigger:n,start:'top 85%'},x:-200,skewX:30,opacity:0,duration:1,ease:'expo.out'}));
+  $$('.fly-l').forEach(e=>gsap.from(e,{scrollTrigger:{trigger:e,start:'top 95%'},x:-300,opacity:0,duration:1,ease:'expo.out'}));
+  $$('.fly-r').forEach((e,i)=>gsap.from(e,{scrollTrigger:{trigger:e,start:'top 95%'},x:300,rotation:6,opacity:0,duration:1,delay:i%3*.12,ease:'expo.out'}));
+  $$('.fly-u').forEach((e,i)=>gsap.from(e,{scrollTrigger:{trigger:e,start:'top 98%'},y:120,opacity:0,duration:.9,delay:i%4*.08,ease:'expo.out'}));
+  $$('#ask .fade-up').forEach(e=>gsap.from(e,{scrollTrigger:{trigger:e,start:'top 92%'},y:40,opacity:0,duration:1}));
+  gsap.fromTo('#browser',{rotationX:45,rotationY:-18,y:160,scale:.75,opacity:0},{rotationX:0,rotationY:0,y:0,scale:1,opacity:1,ease:'none',scrollTrigger:{trigger:'#console',start:'top 95%',end:'top 5%',scrub:1}});
+  gsap.fromTo('#phone',{y:400,rotationY:-60,rotationZ:12,opacity:0,transformPerspective:1200},{y:0,rotationY:0,rotationZ:0,opacity:1,ease:'none',scrollTrigger:{trigger:'#offer',start:'top 95%',end:'top 15%',scrub:1}});
+  $$('.mq').forEach(m=>ScrollTrigger.create({trigger:m,start:'top bottom',end:'bottom top',onUpdate:s=>gsap.to(m.firstElementChild,{skewX:gsap.utils.clamp(-20,20,s.getVelocity()/-200),duration:.3,overwrite:true})}));
+ }
+ ScrollTrigger.create({trigger:'#browser',start:'top 75%',once:true,onEnter:()=>$$('#console [data-to]').forEach(count)});
+ ScrollTrigger.create({trigger:'#offer',start:'top 35%',onEnter:()=>renderPhone(true),onEnterBack:()=>renderPhone(true)});
+ const mm=gsap.matchMedia();
+ mm.add('(min-width:900px) and (min-height:600px)',()=>{
+  ScrollTrigger.create({trigger:'#console',start:'top top',end:'+=210%',pin:true,onUpdate:s=>setStep(Math.min(2,Math.floor(s.progress*3)))});
+  ScrollTrigger.create({trigger:'#impact',start:'top top',end:'+=130%',pin:true,onUpdate:s=>guardOn(s.progress>.45),onEnter:()=>$$('#impact [data-to]').forEach(count)});
+  const tr=$('#htrack');
+  const tw=gsap.to(tr,{x:()=>-(tr.scrollWidth-tr.parentElement.clientWidth),ease:'none',scrollTrigger:{trigger:'#wins',start:'top top',end:()=>'+='+tr.scrollWidth,pin:true,scrub:1,invalidateOnRefresh:true}});
+  if(!RM)$$('.hp .big').forEach(b=>gsap.from(b,{scale:.3,rotation:-8,opacity:0,ease:'none',scrollTrigger:{trigger:b.closest('.hp'),containerAnimation:tw,start:'left 95%',end:'left 45%',scrub:true}}));
+  ScrollTrigger.create({trigger:'#ai',start:'top top',end:'+=260%',pin:true,onUpdate:s=>setAI(Math.min(4,Math.floor(s.progress*5)))});
+  ScrollTrigger.create({trigger:'#flow',start:'top top',end:'+=220%',pin:true,onUpdate:s=>setFlow(Math.min(100,s.progress*112))});
+ });
+ mm.add('(max-width:899px), (max-height:599px)',()=>{
+  ScrollTrigger.create({trigger:'#impact',start:'top 30%',once:true,onEnter:()=>{$$('#impact [data-to]').forEach(count);setTimeout(()=>guardOn(true),2400)}});
+  $('#htrack').style.cssText='flex-direction:column;width:auto';
+  ScrollTrigger.create({trigger:'#ai',start:'top 60%',once:true,onEnter:()=>{let i=0;const t=setInterval(()=>{i++;if(i>4)return clearInterval(t);setAI(i)},3500)}});
+  ScrollTrigger.create({trigger:'#flow',start:'top 60%',once:true,onEnter:()=>{const o={v:0};gsap.to(o,{v:100,duration:RM?0:5,ease:'none',onUpdate:()=>setFlow(o.v)})}});
+  return ()=>{$('#htrack').style.cssText=''};
+ });
+ if(!RM){const m=$('#mag');m.addEventListener('pointermove',e=>{const b=m.getBoundingClientRect();gsap.to(m,{x:(e.clientX-b.left-b.width/2)*.35,y:(e.clientY-b.top-b.height/2)*.35,duration:.4})});m.addEventListener('pointerleave',()=>gsap.to(m,{x:0,y:0,duration:.6,ease:'elastic.out(1,.4)'}))}
+}else{
+ guardOn(true);setFlow(100);$('#htrack').style.cssText='flex-direction:column;width:auto';
+}
+
+/* presenter keys */
+addEventListener('keydown',e=>{if(['ArrowRight','ArrowDown','PageDown'].includes(e.key)){e.preventDefault();scrollBy({top:innerHeight*.85,behavior:RM?'auto':'smooth'})}if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();scrollBy({top:-innerHeight*.85,behavior:RM?'auto':'smooth'})}});
+
+/* boot */
+if(HAS_G){guard=null;guardOn(false)}fillConsole();figHist();figScat();drawQueue();renderDeck(false);renderWho();renderPhone(false);cstep=0;setAI(0,true);if(HAS_G)setFlow(0);if(!RM)startRot();
+}
+</script>
+
+</html>

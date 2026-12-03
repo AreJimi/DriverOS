@@ -1,9 +1,12 @@
-/// DriverOS driver app — primary screens.
+/// Snapp Driver (DriverOS) — primary screens.
 ///
 /// Screens: Home (daily overview), Earnings, Incentives, Growth
 /// (personalized actions), Profile, plus Login and the superapp
 /// handoff screen. All data comes from the backend; the client never
 /// computes authoritative business rules.
+///
+/// The UI mirrors the real ``cab.snapp.driver`` app: Persian,
+/// right-to-left, white surfaces with the Snapp green/indigo palette.
 library;
 
 import 'package:flutter/material.dart';
@@ -14,7 +17,38 @@ import 'api_client.dart';
 import 'app_router.dart';
 import 'app_scope.dart';
 import 'models.dart';
+import 'theme.dart';
 import 'ui_state.dart';
+
+const _faDigitMap = {
+  '0': '۰', '1': '۱', '2': '۲', '3': '۳', '4': '۴',
+  '5': '۵', '6': '۶', '7': '۷', '8': '۸', '9': '۹',
+};
+
+/// Latin digits → Persian digits for on-screen numbers.
+String faNum(num value) => value.toString().replaceAllMapped(
+      RegExp('[0-9]'),
+      (m) => _faDigitMap[m.group(0)] ?? m.group(0)!,
+    );
+
+/// Formats an integer with thousands separators and Persian digits.
+String faGroup(int value) => faNum(NumberFormat.decimalPattern().format(value));
+
+/// Formats an IRR amount (string coming from the API) as «X ریال».
+String? faMoney(String? raw, {int? decimalDigits}) {
+  if (raw == null) return null;
+  final value = double.tryParse(raw);
+  if (value == null) return null;
+  final grouped = NumberFormat.decimalPattern()
+      .format(value.round());
+  return '${faNum(grouped)} ریال';
+}
+
+/// Persian date like «۱۴۰۴/۰۹/۱۲»-style grouping of the Gregorian date
+/// (digit-localized; no Jalali conversion dependency).
+String faDate(DateTime date) =>
+    faNum('${date.year}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}');
+
 
 /// App shell with bottom navigation across the five primary screens.
 ///
@@ -65,22 +99,40 @@ class _DriverOsHomeShellState extends State<DriverOsHomeShell> {
       GrowthScreen(api: api),
       ProfileScreen(api: api),
     ];
+    const titles = ['خانه', 'درآمد', 'طرح تشویقی', 'رشد', 'پروفایل'];
     return Scaffold(
-      appBar: widget.showChrome ? AppBar(title: const Text('DriverOS')) : null,
-      body: IndexedStack(index: _index, children: screens),
-      bottomNavigationBar: widget.showChrome
-          ? NavigationBar(
-              selectedIndex: _index,
-              onDestinationSelected: (i) => setState(() => _index = i),
-              destinations: const [
-                NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-                NavigationDestination(icon: Icon(Icons.payments_outlined), selectedIcon: Icon(Icons.payments), label: 'Earnings'),
-                NavigationDestination(icon: Icon(Icons.card_giftcard_outlined), selectedIcon: Icon(Icons.card_giftcard), label: 'Offers'),
-                NavigationDestination(icon: Icon(Icons.trending_up_outlined), selectedIcon: Icon(Icons.trending_up), label: 'Growth'),
-                NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
+      appBar: widget.showChrome
+          ? AppBar(
+              title: Text(titles[_index.clamp(0, titles.length - 1)]),
+              actions: [
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                      'اسنپ راننده',
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                            color: SnappColors.green,
+                            fontWeight: FontWeight.w800,
+                          ),
+                    ),
+                  ),
+                ),
               ],
             )
           : null,
+      body: IndexedStack(index: _index, children: screens),
+      bottomNavigationBar: widget.showChrome
+          ? NavigationBar(
+        selectedIndex: _index,
+        onDestinationSelected: (i) => setState(() => _index = i),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'خانه'),
+          NavigationDestination(icon: Icon(Icons.payments_outlined), selectedIcon: Icon(Icons.payments), label: 'درآمد'),
+          NavigationDestination(icon: Icon(Icons.card_giftcard_outlined), selectedIcon: Icon(Icons.card_giftcard), label: 'طرح تشویقی'),
+          NavigationDestination(icon: Icon(Icons.trending_up_outlined), selectedIcon: Icon(Icons.trending_up), label: 'رشد'),
+          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'پروفایل'),
+        ],
+      ),
     );
   }
 }
@@ -136,8 +188,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) {
         setState(() {
           _submitting = false;
-          _error =
-              'You appear to be offline. Check your connection and try again.';
+          _error = 'ارتباط برقرار نشد. اتصال اینترنت را بررسی و دوباره تلاش کنید.';
         });
       }
     }
@@ -147,7 +198,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('DriverOS sign in')),
+      appBar: AppBar(title: const Text('ورود راننده')),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -158,12 +209,12 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(Icons.local_taxi_outlined,
-                      size: 48, color: theme.colorScheme.primary),
+                  Icon(Icons.local_taxi,
+                      size: 56, color: SnappColors.green),
                   const SizedBox(height: 12),
                   Text(
-                    'Sign in to your driver account',
-                    style: theme.textTheme.titleLarge,
+                    'ورود به حساب راننده',
+                    style: theme.textTheme.headlineSmall,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 24),
@@ -171,12 +222,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     controller: _username,
                     autofillHints: const [AutofillHints.username],
                     decoration: const InputDecoration(
-                      labelText: 'Username',
+                      labelText: 'نام کاربری',
                       border: OutlineInputBorder(),
                       prefixIcon: Icon(Icons.person_outline),
                     ),
                     validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'Enter your username.' : null,
+                        (v == null || v.trim().isEmpty) ? 'نام کاربری را وارد کنید.' : null,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -184,13 +235,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     obscureText: true,
                     autofillHints: const [AutofillHints.password],
                     decoration: const InputDecoration(
-                      labelText: 'Password',
+                      labelText: 'رمز عبور',
                       border: OutlineInputBorder(),
                       prefixIcon: Icon(Icons.lock_outline),
                     ),
                     onFieldSubmitted: (_) => _submit(),
                     validator: (v) =>
-                        (v == null || v.isEmpty) ? 'Enter your password.' : null,
+                        (v == null || v.isEmpty) ? 'رمز عبور را وارد کنید.' : null,
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 12),
@@ -208,7 +259,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             width: 20,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Text('Sign in'),
+                        : const Text('ورود'),
                   ),
                 ],
               ),
@@ -524,9 +575,9 @@ class _HomeBody extends StatelessWidget {
 
   String get _greeting {
     final hour = DateTime.now().hour;
-    if (hour < 12) return 'Good morning';
-    if (hour < 18) return 'Good afternoon';
-    return 'Good evening';
+    if (hour < 12) return 'صبح بخیر';
+    if (hour < 18) return 'وقت بخیر';
+    return 'شب بخیر';
   }
 
   @override
@@ -540,10 +591,10 @@ class _HomeBody extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text('$_greeting, driver', style: theme.textTheme.headlineSmall),
+        Text('$_greeting، راننده', style: theme.textTheme.headlineSmall),
         const SizedBox(height: 4),
         Text(
-          'Account: ${data.profile.accountStatus} · ${data.profile.city}',
+          'کد راننده: ${data.profile.driverRef} · ${data.profile.city}',
           style: theme.textTheme.bodyMedium
               ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
@@ -558,16 +609,32 @@ class _HomeBody extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Recent activity', style: theme.textTheme.titleMedium),
+                Text('فعالیت ۳۰ روز اخیر', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      faNum(data.activity.completedTrips),
+                      style: theme.textTheme.headlineMedium
+                          ?.copyWith(color: SnappColors.green),
+                    ),
+                    const SizedBox(width: 6),
+                    Text('سفر تکمیل‌شده', style: theme.textTheme.bodyMedium),
+                  ],
+                ),
+                const SizedBox(height: 4),
                 Text(
-                    '${data.activity.completedTrips} completed trips in the last 30 days'),
-                Text('${data.activity.activeDays} active days'),
+                  '${faNum(data.activity.activeDays)} روز فعال · '
+                  '${faNum((data.activity.onlineMinutes ?? 0) ~/ 60)} ساعت روشن‌بودن',
+                  style: theme.textTheme.bodySmall,
+                ),
                 const SizedBox(height: 4),
                 Text(
                   data.activity.daysSinceLastTrip != null
-                      ? 'Last completed trip: ${data.activity.daysSinceLastTrip} days ago'
-                      : 'No completed trips recorded yet',
+                      ? 'آخرین سفر: ${faNum(data.activity.daysSinceLastTrip!)} روز پیش'
+                      : 'هنوز سفری ثبت نشده است',
                   style: theme.textTheme.bodySmall,
                 ),
               ],
@@ -575,21 +642,32 @@ class _HomeBody extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        Text('Today\u2019s actions', style: theme.textTheme.titleMedium),
+        Text('اقدامات امروز', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
         if (dailyActions.isEmpty)
           Text(
-            'No suggested actions right now. Check back tomorrow.',
+            'در حال حاضر پیشنهادی نداریم. فردا دوباره سر بزنید.',
             style: theme.textTheme.bodyMedium
                 ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           )
         else
           ...dailyActions.map(
             (r) => Card(
+              margin: const EdgeInsets.only(bottom: 10),
               child: ListTile(
-                leading: const Icon(Icons.task_alt_outlined),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                leading: CircleAvatar(
+                  radius: 17,
+                  backgroundColor: SnappColors.greenSoft,
+                  child: const Icon(Icons.task_alt,
+                      size: 18, color: SnappColors.green),
+                ),
                 title: Text(r.action),
-                subtitle: r.expectedBenefit.isEmpty ? null : Text(r.expectedBenefit),
+                subtitle: r.expectedBenefit.isEmpty
+                    ? null
+                    : Text(r.expectedBenefit),
               ),
             ),
           ),

@@ -4,4 +4,8 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Demo builds talk to the local Django backend over plain HTTP
+         (localhost via `adb reverse tcp:8000 tcp:8000`). Release builds
+         keep the platform default (TLS only). -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>

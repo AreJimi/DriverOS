@@ -10,6 +10,7 @@ import 'api_client.dart';
 import 'app_router.dart';
 import 'app_scope.dart';
 import 'auth_controller.dart';
+import 'theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,13 +42,16 @@ class DriverOsApp extends StatelessWidget {
       api: api,
       auth: auth,
       child: MaterialApp.router(
-        title: 'DriverOS',
+        title: 'Snapp Driver',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0F4C5C)),
-          useMaterial3: true,
+        theme: SnappDriverTheme.build(),
+        // The real cab.snapp.driver app is a Persian RTL product; the
+        // DriverOS screens mirror that layout (right-to-left, Persian
+        // labels).
+        builder: (context, child) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: child ?? const SizedBox.shrink(),
         ),
-        supportedLocales: const [Locale('en'), Locale('fa')],
         routerConfig: router,
       ),
     );

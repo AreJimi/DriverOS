@@ -224,6 +224,7 @@ const OFFERS=[
  {id:'fuel',name:'Fuel quota top-up',tags:['fuel','fuel_cost','fuel_discount'],desc:'Extra fuel quota credit after a reachable trip target, paid with the next settlement.',cost:()=>260000,card:d=>`Do ${d.tgt} trips, get a fuel quota top-up`},
  {id:'parts',name:'Spare-parts discount',tags:['vehicle_wear','vehicle_issue'],desc:'20% off at partner parts shops, co-funded 50/50 with the partner.',cost:()=>150000,card:()=>'20% off spare parts at partner shops this month'},
  {id:'carfix',name:'Carfix service discount',tags:['vehicle_wear','vehicle_issue'],desc:'Discounted service visit at Carfix; Snapp pays only its subsidy share.',cost:()=>120000,card:()=>'Discounted Carfix service, book this week'},
+ {id:'snapp_pay',name:'SnappPay financing',tags:['vehicle_wear','vehicle_issue'],desc:'Bank loan or Buy Now, Pay Later (BNPL) for eligible expenses. Demo assumes a 50,000 Toman partner subsidy per offer. Financing approval is handled by the provider.',cost:()=>50000,card:()=>'Explore SnappPay bank loan and BNPL options'},
  {id:'call',name:'Rescue call within 24h',tags:['support_issue','platform_issue','vehicle_issue','payout_issue','app_bug','account_block'],desc:'An ops agent calls within 24 hours to fix the open ticket or book a repair.',cost:()=>35000,card:()=>'An agent will call you today to get you back on the road'}
 ];
 const SEGS=['Full-time','Part-time','Irregular','Low-activity','New'];

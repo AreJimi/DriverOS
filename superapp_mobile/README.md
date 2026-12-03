@@ -49,6 +49,7 @@ real resources:
 | `my_snapp_static_fallback_*` | "My Snapp" profile sheet rows (Orders, Snapp Club, Snapp Pro, Golden Return, Support, Invite friends, Messages, Settings, Terms) |
 | `colors.xml` greens (`#22A958` primary, `#00B661`, `#00DD7F`, `#2AC37C`, `#E9F6EE`, `#122B1C`) | `lib/theme.dart` palette |
 | `snapp://ride|box|bike|…` deep links | the driver app is opened with its own `driveros://` scheme instead |
+| Home screenshots in `design_reference/small/` | Home layout: top search pill, green "Snapp Plus" campaign banner, 3 large venture tiles (Snapp / Food / Market) with a 4-tile second row (Box carries a reward chip), colored square section bullets and full-width campaign cards |
 
 All names, amounts, vouchers and orders in the preview are static demo
 content — no real driver or customer data is used.

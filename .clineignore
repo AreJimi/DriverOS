@@ -16,7 +16,6 @@ build/
 # --- Prevent context/payload blowups in AI chats (413 FUNCTION_PAYLOAD_TOO_LARGE) ---
 # Apps & binary packages: reading these floods the model context
 # (Snapp-308-1.apk alone is 96 MB).
-*.apk
 *.aab
 *.ipa
 *.keystore
@@ -36,3 +35,8 @@ android/build/
 
 # Minified vendor bundles (600 KB three.min.js etc.) — noise for the model
 presentation/assets/vendor/
+
+# Full-res design screenshots (~1 MB each -> ~1.3 MB base64 in requests = 413
+# FUNCTION_PAYLOAD_TOO_LARGE). Compressed twins live in design_reference/small/
+# (~40 KB each) — agents must read those instead.
+superapp_mobile/design_reference/*.png

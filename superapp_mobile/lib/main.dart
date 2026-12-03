@@ -35,8 +35,15 @@ class SuperappApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Snapp',
+      title: 'اسنپ',
       debugShowCheckedModeBanner: false,
+      locale: const Locale('fa'),
+      supportedLocales: const [Locale('fa')],
+      // The whole preview is mirrored like the real RTL superapp.
+      builder: (context, child) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: child ?? const SizedBox.shrink(),
+      ),
       theme: SnappTheme.build(),
       home: SuperappShell(link: link, initialTab: initialTab),
     );
@@ -79,25 +86,25 @@ class _SuperappShellState extends State<SuperappShell> {
             key: Key('tab-home'),
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home_rounded),
-            label: 'Home',
+            label: 'خانه',
           ),
           NavigationDestination(
             key: Key('tab-orders'),
             icon: Icon(Icons.receipt_long_outlined),
             selectedIcon: Icon(Icons.receipt_long_rounded),
-            label: 'Orders',
+            label: 'سفارش‌ها',
           ),
           NavigationDestination(
             key: Key('tab-vouchers'),
             icon: Icon(Icons.local_offer_outlined),
             selectedIcon: Icon(Icons.local_offer_rounded),
-            label: 'Vouchers',
+            label: 'تخفیف‌ها',
           ),
           NavigationDestination(
             key: Key('tab-club'),
             icon: Icon(Icons.emoji_events_outlined),
             selectedIcon: Icon(Icons.emoji_events_rounded),
-            label: 'Snapp Club',
+            label: 'اسنپ کلاب',
           ),
         ],
       ),

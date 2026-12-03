@@ -31,62 +31,70 @@ class SnappService {
   /// Accent colour for the icon badge.
   final Color tint;
 
+  /// Small promo chip on the tile (the real app shows e.g. a "جایزه"
+  /// reward chip on Snapp Box). Null when the tile has none.
+  final String? badge;
+
   const SnappService({
     required this.id,
     required this.label,
     required this.icon,
     required this.tint,
+    this.badge,
   });
 }
 
 /// The services shown on the home grid, ordered like the real app:
-/// the ride platform first, then the venture verticals.
+/// the first three fill the large tiles (ride platform, food, market),
+/// the next four the smaller row. ``pro`` is kept for completeness —
+/// in the real app it lives in the bottom navigation, not the grid.
 const List<SnappService> kSuperappServices = [
   SnappService(
     id: 'snapp',
-    label: 'Snapp',
+    label: 'اسنپ',
     icon: Icons.local_taxi_rounded,
     tint: SnappColors.green,
   ),
   SnappService(
     id: 'food',
-    label: 'Snapp Food',
+    label: 'اسنپ فود',
     icon: Icons.restaurant_rounded,
     tint: SnappColors.coral,
   ),
   SnappService(
     id: 'market',
-    label: 'Snapp Market',
+    label: 'سوپرمارکت',
     icon: Icons.shopping_basket_rounded,
     tint: SnappColors.violet,
   ),
   SnappService(
     id: 'box',
-    label: 'Snapp Box',
+    label: 'اسنپ باکس',
     icon: Icons.local_shipping_rounded,
     tint: SnappColors.sky,
+    badge: 'جایزه',
   ),
   SnappService(
     id: 'doctor',
-    label: 'Snapp Doctor',
+    label: 'اسنپ دکتر',
     icon: Icons.medical_services_rounded,
     tint: SnappColors.teal,
   ),
   SnappService(
     id: 'trip',
-    label: 'Snapp Trip',
+    label: 'اسنپ سفر',
     icon: Icons.flight_takeoff_rounded,
     tint: SnappColors.amber,
   ),
   SnappService(
     id: 'club',
-    label: 'Snapp Club',
+    label: 'اسنپ کلاب',
     icon: Icons.card_giftcard_rounded,
     tint: SnappColors.plum,
   ),
   SnappService(
     id: 'pro',
-    label: 'Snapp Pro',
+    label: 'اسنپ پرو',
     icon: Icons.workspace_premium_rounded,
     tint: SnappColors.greenDeep,
   ),

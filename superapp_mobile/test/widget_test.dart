@@ -29,7 +29,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('home-screen')), findsOneWidget);
-      expect(find.byKey(const Key('where-to-card')), findsOneWidget);
+      // Below the fold after the redesign — find it with offstage
+      // children included (it is laid out, just scrolled away).
+      expect(
+        find.byKey(const Key('where-to-card'), skipOffstage: false),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('open-driveros')), findsOneWidget);
       for (final id in ['snapp', 'food', 'market', 'box']) {
         expect(find.byKey(Key('service-$id')), findsOneWidget);
@@ -90,6 +95,10 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(SuperappApp(link: _failLink()));
+      await tester.pumpAndSettle();
+
+      // The Where-to card sits below the fold after the redesign.
+      await tester.drag(find.byKey(const Key('home-screen')), const Offset(0, -300));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('where-to-card')));

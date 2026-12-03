@@ -70,13 +70,6 @@ class _HomeScreenState extends State<HomeScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  String get _greeting {
-    final hour = DateTime.now().hour;
-    if (hour < 12) return 'Good morning';
-    if (hour < 18) return 'Good afternoon';
-    return 'Good evening';
-  }
-
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -84,26 +77,32 @@ class _HomeScreenState extends State<HomeScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
         children: [
-          _Header(
-            greeting: _greeting,
+          _SearchBar(
+            onSearchTap: () => _preview('Search — Coming Soon'),
             onAvatarTap: () => showMySnappSheet(context),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
+          _SnappPlusBanner(onPreview: _preview),
+          const SizedBox(height: 20),
+          const _SectionHeader(
+            title: 'Snapp services',
+            action: 'All Services',
+            bullet: SnappColors.green,
+          ),
+          const SizedBox(height: 12),
+          _ServicesPanel(
+            onServiceTap: (service) =>
+                _preview('${service.label} — Coming Soon'),
+          ),
+          const SizedBox(height: 20),
+          _DriverOsCard(link: widget.link, onPreview: _preview),
+          const SizedBox(height: 20),
           _WhereToCard(
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const RideScreen(key: Key('ride-screen')),
               ),
             ),
-          ),
-          const SizedBox(height: 14),
-          _DriverOsCard(link: widget.link, onPreview: _preview),
-          const SizedBox(height: 24),
-          const _SectionHeader(title: 'Snapp services', action: 'All Services'),
-          const SizedBox(height: 16),
-          _ServicesGrid(
-            onServiceTap: (service) =>
-                _preview('${service.label} — Coming Soon'),
           ),
           const SizedBox(height: 24),
           Row(
@@ -143,11 +142,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-/// Greeting, city, wallet balance and the profile entry point.
-class _Header extends StatelessWidget {
-  const _Header({required this.greeting, required this.onAvatarTap});
+/// Top search pill with the profile entry point, like the real app's
+/// «جست‌وجو در سرویس‌های اسنپ» bar.
+class _SearchBar extends StatelessWidget {
+  const _SearchBar({required this.onSearchTap, required this.onAvatarTap});
 
-  final String greeting;
+  final VoidCallback onSearchTap;
   final VoidCallback onAvatarTap;
 
   @override
@@ -155,63 +155,34 @@ class _Header extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Row(
+          child: GestureDetector(
+            onTap: onSearchTap,
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: SnappColors.surface,
+                borderRadius: BorderRadius.circular(100),
+                border: Border.all(color: SnappColors.line),
+              ),
+              child: const Row(
                 children: [
                   Icon(
-                    Icons.location_on_rounded,
-                    size: 14,
-                    color: SnappColors.green,
+                    Icons.search_rounded,
+                    size: 20,
+                    color: SnappColors.inkSoft,
                   ),
-                  SizedBox(width: 3),
+                  SizedBox(width: 8),
                   Text(
-                    'Tehran',
+                    'Search Snapp services',
                     style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 12.5,
                       color: SnappColors.inkSoft,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 2),
-              Text(
-                '$greeting, Sara',
-                style: const TextStyle(
-                  fontSize: 21,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.4,
-                  color: SnappColors.ink,
-                ),
-              ),
-            ],
-          ),
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: SnappColors.greenSoft,
-            borderRadius: BorderRadius.circular(100),
-          ),
-          child: const Row(
-            children: [
-              Icon(
-                Icons.account_balance_wallet_rounded,
-                size: 15,
-                color: SnappColors.green,
-              ),
-              SizedBox(width: 5),
-              Text(
-                '245,000 T',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: SnappColors.green,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
         const SizedBox(width: 10),
@@ -232,6 +203,94 @@ class _Header extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Green "Snapp Plus" campaign banner like the real app's top promo
+/// («با اسنپ‌پلاس سفرهای خود را رایگان شو!»). Tapping it is inert.
+class _SnappPlusBanner extends StatelessWidget {
+  const _SnappPlusBanner({required this.onPreview});
+
+  final ValueChanged<String> onPreview;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: () => onPreview('Snapp Plus — Coming Soon'),
+      child: Container(
+        height: 92,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [SnappColors.green, SnappColors.greenDeep],
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+          ),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.16),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.rocket_launch_rounded,
+                size: 24,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'Snapp Plus',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Ride free — 2,000,000 T in prizes for 40 winners',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(100),
+              ),
+              child: const Text(
+                'Get it',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: SnappColors.green,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -335,18 +394,34 @@ class _WhereToCard extends StatelessWidget {
   }
 }
 
-/// Section title with a static trailing action label.
+/// Section title with a colored square bullet (as in the real app) and
+/// a static trailing action label.
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, required this.action});
+  const _SectionHeader({
+    required this.title,
+    required this.action,
+    this.bullet,
+  });
 
   final String title;
   final String action;
+  final Color? bullet;
 
   @override
   Widget build(BuildContext context) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
+        if (bullet != null) ...[
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: bullet,
+              borderRadius: BorderRadius.circular(2.5),
+            ),
+          ),
+          const SizedBox(width: 6),
+        ],
         Text(
           title,
           style: const TextStyle(
@@ -355,6 +430,7 @@ class _SectionHeader extends StatelessWidget {
             color: SnappColors.ink,
           ),
         ),
+        const Spacer(),
         Text(
           action,
           style: const TextStyle(
@@ -368,65 +444,174 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-/// The 4 × 2 service grid; every tile is a visual preview.
-class _ServicesGrid extends StatelessWidget {
-  const _ServicesGrid({required this.onServiceTap});
+/// The services panel like the real app: three large tiles on top,
+/// then a row of four smaller ones. Every tile is a visual preview.
+class _ServicesPanel extends StatelessWidget {
+  const _ServicesPanel({required this.onServiceTap});
 
   final ValueChanged<SnappService> onServiceTap;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const columns = 4;
-        const gap = 14.0;
-        final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
-        return Wrap(
-          spacing: gap,
-          runSpacing: 18,
+    return Column(
+      children: [
+        Row(
           children: [
-            for (final service in kSuperappServices)
-              SizedBox(
-                width: width,
-                child: InkWell(
-                  key: Key('service-${service.id}'),
-                  borderRadius: BorderRadius.circular(16),
+            for (final (index, service)
+                in kSuperappServices.take(3).indexed) ...[
+              if (index > 0) const SizedBox(width: 10),
+              Expanded(
+                child: _LargeTile(
+                  service: service,
                   onTap: () => onServiceTap(service),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 56,
-                        height: 56,
-                        decoration: BoxDecoration(
-                          color: service.tint.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Icon(
-                          service.icon,
-                          size: 26,
-                          color: service.tint,
-                        ),
-                      ),
-                      const SizedBox(height: 7),
-                      Text(
-                        service.label,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 10.8,
-                          height: 1.15,
-                          fontWeight: FontWeight.w600,
-                          color: SnappColors.ink,
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
               ),
+            ],
           ],
-        );
-      },
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            for (final (index, service) in kSuperappServices
+                .skip(3)
+                .take(4)
+                .indexed) ...[
+              if (index > 0) const SizedBox(width: 10),
+              Expanded(
+                child: _SmallTile(
+                  service: service,
+                  onTap: () => onServiceTap(service),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// One of the three big venture tiles (Snapp, Food, Market).
+class _LargeTile extends StatelessWidget {
+  const _LargeTile({required this.service, required this.onTap});
+
+  final SnappService service;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      key: Key('service-${service.id}'),
+      borderRadius: BorderRadius.circular(18),
+      onTap: onTap,
+      child: Container(
+        height: 92,
+        decoration: BoxDecoration(
+          color: SnappColors.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: SnappColors.line),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: service.tint.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(service.icon, size: 24, color: service.tint),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              service.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: SnappColors.ink,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One of the four smaller tiles under the big row, optionally with a
+/// promo chip (e.g. "Reward" on Snapp Box).
+class _SmallTile extends StatelessWidget {
+  const _SmallTile({required this.service, required this.onTap});
+
+  final SnappService service;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      key: Key('service-${service.id}'),
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Column(
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: service.tint.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(service.icon, size: 24, color: service.tint),
+              ),
+              if (service.badge != null)
+                Positioned(
+                  top: -5,
+                  right: -8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: SnappColors.coral,
+                      borderRadius: BorderRadius.circular(100),
+                      border: Border.all(
+                        color: SnappColors.canvas,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Text(
+                      service.badge!,
+                      style: const TextStyle(
+                        fontSize: 8,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          Text(
+            service.label,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: SnappColors.ink,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

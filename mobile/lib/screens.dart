@@ -34,23 +34,34 @@ class DriverOsHomeShell extends StatefulWidget {
 
 class _DriverOsHomeShellState extends State<DriverOsHomeShell> {
   late int _index;
-  late final ApiClient _api;
+  ApiClient? _api;
 
   @override
   void initState() {
     super.initState();
     _index = widget.initialTab.clamp(0, 4);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The scope must be resolved here, not in initState:
+    // dependOnInheritedWidgetOfExactType is not allowed before
+    // didChangeDependencies runs, and doing so threw on every entry to
+    // the home shell (i.e. right after a successful sign-in).
     _api = DriverOsScope.apiOf(context);
   }
 
   @override
   Widget build(BuildContext context) {
+    final api = _api;
+    if (api == null) return const SizedBox.shrink();
     final screens = [
-      DailyOverviewScreen(api: _api),
-      EarningsScreen(api: _api),
-      IncentivesScreen(api: _api),
-      GrowthScreen(api: _api),
-      ProfileScreen(api: _api),
+      DailyOverviewScreen(api: api),
+      EarningsScreen(api: api),
+      IncentivesScreen(api: api),
+      GrowthScreen(api: api),
+      ProfileScreen(api: api),
     ];
     return Scaffold(
       appBar: widget.showChrome ? AppBar(title: const Text('DriverOS')) : null,

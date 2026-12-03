@@ -17,20 +17,34 @@ with a single auth guard (`lib/app_router.dart`):
 ### Direct login
 
 `POST /api/v1/auth/login/` with `username` (or email)/`password`
-returns a DRF token. Only users linked to a `Driver` profile may sign
-in — **and the account must not be staff** (see below).
+returns a DRF token. Users linked to a `Driver` profile sign in as
+drivers; staff accounts sign in to *inspect* a driver (see below).
 
-> **Demo credentials (local backend):** `dev_driver` / `a` — linked to
-> driver `D-DEV-001`. Provision more with
-> `python manage.py create_driver_login --username <name> --driver-ref <ref> --create-driver --password <pw>`.
+> **Demo credentials (local backend):**
+> - Driver: `dev_driver` / `a` — linked to driver `D-DEV-001`.
+> - Staff: `a` / `a` — superuser; inspect a driver by reference.
 >
-> Django **superuser/staff accounts** (e.g. `a`/`a` created with
-> `createsuperuser`) are *not* driver accounts: login returns
-> `role: 'staff'` with no driver payload, and every driver-facing
-> endpoint then demands `?driver_ref=...`, which this app does not
-> send. The app therefore rejects a staff sign-in with an actionable
-> message instead of establishing a dead-end session — use a driver
-> login.
+> Provision more driver logins with
+> `python manage.py create_driver_login --username <name> --driver-ref <ref> --create-driver --password <pw>`.
+
+### Staff inspection
+
+A staff sign-in gets `role: 'staff'` with no driver payload. The
+backend requires staff to name the driver they inspect
+(`?driver_ref=<ref>` on every driver-facing read), so the app:
+
+1. Routes staff sessions to the driver picker (`/inspect`, backed by
+   `GET /api/v1/staff/drivers/` — a staff-only, read-only directory of
+   driver references).
+2. Sends `?driver_ref=...` on every request once a driver is selected
+   (`AuthController.setInspectedDriver` → `ApiClient.inspectedDriverRef`).
+3. Keeps data **read-only**: the backend rejects driver-reported
+   mutations (offer-view events, feedback) from staff, so the app hides
+   those actions for staff sessions.
+
+The selected driver is not persisted — restarting the app re-verifies
+the token, clears the session (staff tokens fail `/drivers/me/` without
+a ref), and asks staff to pick a driver again after signing in.
 
 > **Why Django's built-in `LoginView` returns 403 for this app:**
 > `django.contrib.auth.views.LoginView` is a *browser* form view — it

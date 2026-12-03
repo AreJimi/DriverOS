@@ -1,30 +1,69 @@
-# Snapp superapp (Flutter) — DriverOS handoff demo
+# Snapp superapp (Flutter) — visual preview + DriverOS link
 
-Mini superapp shell demonstrating the superapp capability: routing
-from another app into the DriverOS driver app without the driver
-signing in twice.
+A visual clone of the Snapp superapp (`cab.snapp.passenger`, analysed
+from `Snapp-308-1.apk`): Home, Orders, Vouchers and Snapp Club tabs,
+the ride view behind the "Where to?" card, and the "My Snapp" profile
+sheet — built to demo the superapp capability at the hackathon.
 
-## How the handoff works
+## What works and what does not
 
-1. The superapp holds an authenticated session for the driver
-   (in this demo it signs in via `POST /api/v1/auth/login/`).
-2. It requests a **single-use handoff token**:
-   `POST /api/v1/auth/superapp/handoff/` with the session token.
-   The backend returns a deep link:
-   `driveros://superapp?token=<handoff_token>`.
-3. The superapp launches the DriverOS app with that deep link
-   (`url_launcher`, external application mode).
-4. DriverOS exchanges the handoff token for its own session
-   (`POST /api/v1/auth/superapp/exchange/`) and opens the home screen.
+- **Every tile, link and button is inert.** Service tiles, campaign
+  banners, vouchers, club rewards and profile rows only show a
+  "preview / coming soon" snackbar; nothing leaves the app and no
+  venture backend is contacted. The map on the ride view is painted
+  locally (no Mapbox, no tiles, no network).
+- **One link works**: the dark **DriverOS for drivers** card on Home.
+  It runs the superapp → DriverOS handoff:
 
-Handoff tokens are single-use and expire after 120 seconds, so a
-leaked link has minimal value. Every issuance and exchange is
-audit-logged on the backend.
+  1. Signs in the demo driver to the DriverOS backend
+     (`POST /api/v1/auth/login/` — in production the real superapp
+     already holds this session).
+  2. Requests a single-use handoff token
+     (`POST /api/v1/auth/superapp/handoff/`), which returns
+     `driveros://superapp?token=<handoff_token>`.
+  3. Launches the DriverOS driver app (`../mobile`) with that deep
+     link; DriverOS exchanges the token for its own session, so the
+     driver never signs in twice. Tokens are single-use and expire
+     after 120 seconds.
+
+  If the handoff backend is unreachable, the card still opens the
+  driver app via the bare `driveros://superapp` link — the demo never
+  dead-ends; the driver simply signs in once there. If the driver app
+  is not installed, the card says so.
+
+  Demo credentials (local backend): `dev_driver` / `a` — override with
+  `--dart-define=SUPERAPP_DEMO_USERNAME=...` and
+  `--dart-define=SUPERAPP_DEMO_PASSWORD=...`.
+
+## Source of the design (Snapp-308-1.apk)
+
+Decoded with `apktool d -s Snapp-308-1.apk`; the preview mirrors the
+real resources:
+
+| Real resource | Used in the preview |
+| --- | --- |
+| `super_app_bottom_nav_title_home/ordercenter/vouchers/club` | Bottom navigation labels (Home, Orders, Vouchers, Snapp Club) |
+| `main_footer_destination_selection_hint` ("Where to?") | Ride card and ride view headline |
+| `super_app_home_all_services`, `super_app_home_footer_description` ("Everything for Everyone") | Services section header and scroll-end footer |
+| `super_app_home_points_unit` ("%d Pts") | Snapp Club points cards |
+| `my_snapp_static_fallback_*` | "My Snapp" profile sheet rows (Orders, Snapp Club, Snapp Pro, Golden Return, Support, Invite friends, Messages, Settings, Terms) |
+| `colors.xml` greens (`#22A958` primary, `#00B661`, `#00DD7F`, `#2AC37C`, `#E9F6EE`, `#122B1C`) | `lib/theme.dart` palette |
+| `snapp://ride|box|bike|…` deep links | the driver app is opened with its own `driveros://` scheme instead |
+
+All names, amounts, vouchers and orders in the preview are static demo
+content — no real driver or customer data is used.
 
 ## Configuration
 
 - Backend URL: `--dart-define=SUPERAPP_API_URL=https://...`
   (default `http://localhost:8000/api/v1`).
+- Demo driver: `--dart-define=SUPERAPP_DEMO_USERNAME=...` /
+  `--dart-define=SUPERAPP_DEMO_PASSWORD=...` (default `dev_driver` / `a`).
+
+The `driveros://` scheme is declared in
+`android/app/src/main/AndroidManifest.xml` (`<queries>`) and
+`ios/Runner/Info.plist` (`LSApplicationQueriesSchemes`) so the launch
+resolves on modern OS versions.
 
 ## Run
 
@@ -39,11 +78,6 @@ flutter run
 flutter test
 ```
 
-## Notes for production integration
-
-- The real Snapp superapp already holds the driver session; only step
-  2 and 3 are needed.
-- The DriverOS app must be installed for the deep link to resolve;
-  the demo shows an error state otherwise.
-- For verified https links, register the App Link domain
-  (`driveros.snapp.site`) in both apps' platform manifests.
+The widget tests cover the visual shell (tabs, service grid, ride
+view, profile sheet), prove the inert links never navigate, and drive
+the single live link end-to-end with a mocked backend and launcher.

@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="superapp_app"
+        android:label="Snapp"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -40,6 +40,14 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- The one live link of the preview: opening the DriverOS
+             driver app via its driveros:// deep link. Android 11+
+             package visibility requires this declaration, otherwise
+             url_launcher cannot resolve the scheme. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="driveros"/>
         </intent>
     </queries>
 </manifest>

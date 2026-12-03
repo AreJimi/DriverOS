@@ -7,9 +7,11 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import 'api_client.dart';
+import 'app_router.dart';
 import 'app_scope.dart';
 import 'models.dart';
 import 'ui_state.dart';
@@ -304,6 +306,143 @@ class _SuperappHandoffScreenState extends State<SuperappHandoffScreen> {
                 ),
         ),
       ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Staff: driver inspection picker
+// ---------------------------------------------------------------------------
+
+/// Staff-only screen: pick the driver to inspect.
+///
+/// Staff sessions cannot load driver-facing data until a driver is
+/// named (`?driver_ref=...` on every request — enforced by the
+/// backend). Selecting a driver notifies [AuthController]; the router
+/// guard then lets the staff member into the app.
+class StaffDriverPickerScreen extends StatefulWidget {
+  const StaffDriverPickerScreen({super.key});
+
+  @override
+  State<StaffDriverPickerScreen> createState() =>
+      _StaffDriverPickerScreenState();
+}
+
+class _StaffDriverPickerScreenState extends State<StaffDriverPickerScreen> {
+  String _query = '';
+  Future<List<StaffDriver>>? _future;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The scope can only be resolved after initState completes; fetch
+    // exactly once here (same pattern as _DriverOsHomeShellState).
+    _future ??= DriverOsScope.apiOf(context).fetchStaffDrivers();
+  }
+
+  void _reload() {
+    setState(() {
+      _future = DriverOsScope.apiOf(context).fetchStaffDrivers();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Select a driver to inspect')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: TextField(
+              onChanged: (v) => setState(() => _query = v.trim()),
+              decoration: const InputDecoration(
+                labelText: 'Search by reference or city',
+                prefixIcon: Icon(Icons.search),
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+          Expanded(
+            child: FutureBuilder<List<StaffDriver>>(
+              future: _future,
+              builder: (context, snapshot) {
+                final state = snapshot.connectionState != ConnectionState.done
+                    ? LoadState.loading
+                    : snapshot.hasError
+                        ? LoadState.error
+                        : (snapshot.data?.isEmpty ?? true)
+                            ? LoadState.empty
+                            : LoadState.ready;
+                return StateView(
+                  state: state,
+                  emptyLabel: 'No drivers found.',
+                  errorLabel: messageForError(snapshot.error ??
+                      const ApiException(ApiErrorKind.unknown, '')),
+                  onRetry: _reload,
+                  content: _DriverList(
+                    drivers: snapshot.data ?? const [],
+                    query: _query,
+                    onSelect: (ref) {
+                      DriverOsScope.authOf(context).setInspectedDriver(ref);
+                      context.go(Routes.home);
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DriverList extends StatelessWidget {
+  final List<StaffDriver> drivers;
+  final String query;
+  final ValueChanged<String> onSelect;
+
+  const _DriverList({
+    required this.drivers,
+    required this.query,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final q = query.toLowerCase();
+    final filtered = drivers
+        .where((d) =>
+            q.isEmpty ||
+            d.driverRef.toLowerCase().contains(q) ||
+            d.city.toLowerCase().contains(q))
+        .toList();
+    if (filtered.isEmpty) {
+      return Center(
+        child: Text(
+          'No driver matches "$query".',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        for (final driver in filtered)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.person_search_outlined),
+              title: Text(driver.driverRef),
+              subtitle: Text(
+                '${driver.city} · ${driver.accountStatus} · '
+                '${driver.activityStatus}',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => onSelect(driver.driverRef),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -620,7 +759,13 @@ class _IncentivesScreenState extends State<IncentivesScreen> {
               snapshot.error ?? const ApiException(ApiErrorKind.unknown, '')),
           onRetry: () => setState(() => _future = widget.api.fetchOffers()),
           content: snapshot.hasData
-              ? _OffersBody(offers: snapshot.data!, api: widget.api)
+              ? _OffersBody(
+                  offers: snapshot.data!,
+                  api: widget.api,
+                  // Staff sessions are read-only: the backend rejects
+                  // offer-view events reported by anyone but the driver.
+                  reportViews: !DriverOsScope.isStaffOf(context),
+                )
               : null,
         );
       },
@@ -631,7 +776,15 @@ class _IncentivesScreenState extends State<IncentivesScreen> {
 class _OffersBody extends StatefulWidget {
   final List<DriverOffer> offers;
   final ApiClient api;
-  const _OffersBody({required this.offers, required this.api});
+
+  /// Whether offer-view events should be reported. Staff sessions are
+  /// read-only: only the driver can report viewing an offer.
+  final bool reportViews;
+  const _OffersBody({
+    required this.offers,
+    required this.api,
+    this.reportViews = true,
+  });
 
   @override
   State<_OffersBody> createState() => _OffersBodyState();
@@ -642,6 +795,7 @@ class _OffersBodyState extends State<_OffersBody> {
   void initState() {
     super.initState();
     // Report the offers as viewed (dedup keys prevent duplicates).
+    if (!widget.reportViews) return;
     for (final offer in widget.offers) {
       if (offer.status == 'created' || offer.status == 'sent') {
         widget.api
@@ -785,6 +939,9 @@ class _GrowthScreenState extends State<GrowthScreen> {
               ? _GrowthBody(
                   recommendations: snapshot.data!,
                   api: widget.api,
+                  // Staff sessions are read-only: only the driver can
+                  // submit recommendation feedback.
+                  readOnly: DriverOsScope.isStaffOf(context),
                   onChanged: () {
                     setState(() {
                       _future = widget.api.fetchRecommendations();
@@ -803,10 +960,14 @@ class _GrowthBody extends StatelessWidget {
   final ApiClient api;
   final VoidCallback onChanged;
 
+  /// Staff sessions are read-only: only the driver can submit feedback.
+  final bool readOnly;
+
   const _GrowthBody({
     required this.recommendations,
     required this.api,
     required this.onChanged,
+    this.readOnly = false,
   });
 
   @override
@@ -834,21 +995,22 @@ class _GrowthBody extends StatelessWidget {
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      TextButton(
-                        onPressed: () async {
-                          try {
-                            await api.submitFeedback(rec.id, false);
-                            onChanged();
-                          } on ApiException {
-                            // Keep the card; a retry can happen later.
-                          }
-                        },
-                        child: const Text('Not for me'),
-                      ),
-                    ],
-                  ),
+                  if (!readOnly)
+                    Row(
+                      children: [
+                        TextButton(
+                          onPressed: () async {
+                            try {
+                              await api.submitFeedback(rec.id, false);
+                              onChanged();
+                            } on ApiException {
+                              // Keep the card; a retry can happen later.
+                            }
+                          },
+                          child: const Text('Not for me'),
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -964,9 +1126,33 @@ class _ProfileBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final auth = DriverOsScope.authOf(context);
+    final isStaff = auth.isStaff;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (isStaff) ...[
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.visibility_outlined),
+              title: const Text('Staff inspection session'),
+              subtitle: Text(
+                'Inspecting driver ${auth.driverRef ?? '—'}. '
+                'Data is read-only.',
+              ),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.swap_horiz_outlined),
+              title: const Text('Switch inspected driver'),
+              subtitle: const Text('Pick a different driver to inspect.'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.go(Routes.inspect),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),

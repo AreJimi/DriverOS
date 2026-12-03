@@ -211,7 +211,7 @@ void main() {
       expect(authorizationHeader, 'Token synthetic-token');
     });
 
-    test('rejects a staff sign-in without establishing a session', () async {
+    test('staff sign-in awaits a driver selection', () async {
       final store = InMemoryTokenStore();
       final client = ApiClient(
         httpClient: MockClient((request) async {
@@ -228,14 +228,39 @@ void main() {
       );
       final auth = AuthController(api: client, tokenStore: store);
 
-      await expectLater(
-        auth.login('ops', 'password'),
-        throwsA(isA<ApiException>()
-            .having((e) => e.code, 'code', ApiErrorCode.staffAccount)
-            .having((e) => e.message, 'message', contains('staff account'))),
+      await auth.login('ops', 'password');
+
+      expect(auth.status, AuthStatus.authenticated);
+      expect(auth.isStaff, isTrue);
+      expect(auth.driverRef, isNull);
+      // No driver_ref is sent until the staff member picks a driver.
+      expect(client.inspectedDriverRef, isNull);
+      expect(await store.read(), 'staff-token');
+    });
+
+    test('selecting a driver syncs the inspected ref into the API client',
+        () async {
+      final store = InMemoryTokenStore();
+      final client = ApiClient(
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/auth/login/')) {
+            return _json({'token': 'staff-token', 'role': 'staff'});
+          }
+          return _json({});
+        }),
+        tokenStore: store,
       );
-      expect(auth.status, AuthStatus.unauthenticated);
-      expect(await store.read(), isNull);
+      final auth = AuthController(api: client, tokenStore: store);
+      await auth.login('ops', 'password');
+
+      auth.setInspectedDriver('D-DEV-001');
+
+      expect(auth.driverRef, 'D-DEV-001');
+      expect(client.inspectedDriverRef, 'D-DEV-001');
+
+      auth.setInspectedDriver(null);
+      expect(auth.driverRef, isNull);
+      expect(client.inspectedDriverRef, isNull);
     });
 
     test('superapp handoff exchange stores token', () async {
@@ -644,6 +669,40 @@ void main() {
       expect(find.text('DriverOS'), findsOneWidget);
     });
 
+    testWidgets('staff without a selected driver is routed to the picker',
+        (tester) async {
+      final store = InMemoryTokenStore();
+      final client = ApiClient(
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/auth/login/')) {
+            return _json({'token': 'staff-token', 'role': 'staff'});
+          }
+          if (request.url.path.endsWith('/staff/drivers/')) {
+            return _json([
+              {
+                'driver_ref': 'D-1',
+                'city': 'Tehran',
+                'account_status': 'active',
+                'activity_status': 'active',
+              },
+            ]);
+          }
+          return _json({});
+        }),
+        tokenStore: store,
+      );
+      final auth = AuthController(api: client, tokenStore: store);
+      await auth.login('ops', 'pw');
+      await tester.pumpWidget(DriverOsScope(
+        api: client,
+        auth: auth,
+        child: MaterialApp.router(routerConfig: buildRouter(auth)),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Select a driver to inspect'), findsOneWidget);
+    });
+
     testWidgets('driveros://superapp deep link opens the handoff screen',
         (tester) async {
       final client = ApiClient(
@@ -707,6 +766,104 @@ void main() {
         deepLinkLocation(Uri.parse('https://driveros.snapp.site/offers')),
         isNull,
       );
+    });
+  });
+
+  group('StaffDriverPickerScreen', () {
+    testWidgets('lists drivers and selects one for inspection',
+        (tester) async {
+      final store = InMemoryTokenStore();
+      final client = ApiClient(
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/auth/login/')) {
+            return _json({'token': 'staff-token', 'role': 'staff'});
+          }
+          if (request.url.path.endsWith('/staff/drivers/')) {
+            return _json([
+              {
+                'driver_ref': 'D-1',
+                'city': 'Tehran',
+                'account_status': 'active',
+                'activity_status': 'active',
+              },
+              {
+                'driver_ref': 'D-2',
+                'city': 'Isfahan',
+                'account_status': 'active',
+                'activity_status': 'active',
+              },
+            ]);
+          }
+          return _json({});
+        }),
+        tokenStore: store,
+      );
+      final auth = AuthController(api: client, tokenStore: store);
+      await auth.login('ops', 'pw');
+      final router = buildRouter(auth);
+      await tester.pumpWidget(DriverOsScope(
+        api: client,
+        auth: auth,
+        child: MaterialApp.router(routerConfig: router),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('D-1'), findsOneWidget);
+      expect(find.text('D-2'), findsOneWidget);
+
+      await tester.tap(find.text('D-2'));
+      await tester.pumpAndSettle();
+
+      expect(auth.driverRef, 'D-2');
+      expect(client.inspectedDriverRef, 'D-2');
+      // The router moved into the app after the selection.
+      expect(find.text('DriverOS'), findsOneWidget);
+    });
+
+    testWidgets('search filters the directory by reference and city',
+        (tester) async {
+      final store = InMemoryTokenStore();
+      final client = ApiClient(
+        httpClient: MockClient((request) async {
+          if (request.url.path.endsWith('/auth/login/')) {
+            return _json({'token': 'staff-token', 'role': 'staff'});
+          }
+          if (request.url.path.endsWith('/staff/drivers/')) {
+            return _json([
+              {
+                'driver_ref': 'D-1',
+                'city': 'Tehran',
+                'account_status': 'active',
+                'activity_status': 'active',
+              },
+              {
+                'driver_ref': 'D-2',
+                'city': 'Isfahan',
+                'account_status': 'active',
+                'activity_status': 'active',
+              },
+            ]);
+          }
+          return _json({});
+        }),
+        tokenStore: store,
+      );
+      final auth = AuthController(api: client, tokenStore: store);
+      await auth.login('ops', 'pw');
+      final router = buildRouter(auth);
+      await tester.pumpWidget(DriverOsScope(
+        api: client,
+        auth: auth,
+        child: MaterialApp.router(routerConfig: router),
+      ));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.byType(TextField), 'Isfahan');
+      await tester.pumpAndSettle();
+
+      expect(find.text('D-1'), findsNothing);
+      expect(find.text('D-2'), findsOneWidget);
     });
   });
 }

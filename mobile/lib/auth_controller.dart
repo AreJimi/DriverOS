@@ -135,6 +135,10 @@ class AuthController extends ChangeNotifier {
     // A staff session starts with no inspected driver; a driver session
     // never sends driver_ref (the backend resolves their own profile).
     api.inspectedDriverRef = _driverRef;
+    // A fresh login establishes a session — the router guard must run
+    // its full logic now (e.g. send staff to the inspection picker),
+    // not the "still restoring" early-exit.
+    _restoring = false;
     _status = AuthStatus.authenticated;
     notifyListeners();
   }
@@ -165,6 +169,7 @@ class AuthController extends ChangeNotifier {
       _driverRef = driver?['driver_ref'] as String?;
       _role = AccountRole.driver; // handoff sessions are always drivers
       api.inspectedDriverRef = null;
+      _restoring = false;
       _status = AuthStatus.authenticated;
       notifyListeners();
       return true;

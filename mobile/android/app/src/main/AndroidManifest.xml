@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Required for the API client in ALL build types. The debug and
+         profile manifests also declare it (for hot reload), but without
+         it here a release build silently loses all network access. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="driveros_app"
         android:name="${applicationName}"

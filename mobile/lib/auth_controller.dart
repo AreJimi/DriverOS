@@ -15,6 +15,13 @@ import 'api_client.dart';
 /// Authentication phases exposed to the router and UI.
 enum AuthStatus { unknown, unauthenticated, authenticated }
 
+/// The kind of account that signed in.
+///
+/// A **driver** sees their own data. A **staff** member (operations,
+/// support, analytics) inspects a specific driver, named by
+/// [AuthController.driverRef].
+enum AccountRole { driver, staff }
+
 /// Secure token store backed by flutter_secure_storage.
 ///
 /// The [TokenStore] abstraction lives in [ApiClient]; this is the app
@@ -50,12 +57,17 @@ class AuthController extends ChangeNotifier {
 
   AuthStatus _status = AuthStatus.unknown;
   String? _driverRef;
+  AccountRole _role = AccountRole.driver;
 
   AuthController({required this.api, TokenStore? tokenStore})
       : tokenStore = tokenStore ?? SecureTokenStore();
 
   AuthStatus get status => _status;
   String? get driverRef => _driverRef;
+
+  /// Whether the session belongs to a driver or to staff.
+  AccountRole get role => _role;
+  bool get isStaff => _role == AccountRole.staff;
 
   /// Whether a token exists on disk but has not been verified yet.
   /// Used by the router to show a loading state instead of flashing
@@ -80,15 +92,30 @@ class AuthController extends ChangeNotifier {
   }
 
   /// Username/password login against POST /api/v1/auth/login/.
+  ///
+  /// The response carries the role: `driver` accounts get their own
+  /// profile, `staff` accounts must then name the driver they are
+  /// inspecting (see [setInspectedDriver]).
   Future<void> login(String username, String password) async {
     final result = await api.postObject('/auth/login/', {
       'username': username,
       'password': password,
     });
     await tokenStore.write(result['token'] as String);
+    _role = result['role'] == 'staff' ? AccountRole.staff : AccountRole.driver;
     final driver = result['driver'] as Map<String, dynamic>?;
     _driverRef = driver?['driver_ref'] as String?;
     _status = AuthStatus.authenticated;
+    notifyListeners();
+  }
+
+  /// Staff only: select the driver to inspect.
+  ///
+  /// The backend requires a `driver_ref` on every driver-facing request
+  /// made by staff, so this must be set before any data can load.
+  void setInspectedDriver(String? driverRef) {
+    if (_role != AccountRole.staff) return;
+    _driverRef = driverRef;
     notifyListeners();
   }
 

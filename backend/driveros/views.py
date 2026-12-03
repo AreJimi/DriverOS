@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import mixins, status, viewsets
@@ -35,7 +36,7 @@ from driveros.models import (
     Trip,
     TripState,
 )
-from driveros.permissions import IsDriver, IsStaffRole
+from driveros.permissions import IsDriverOrStaff, IsStaffRole
 from driveros.serializers import (
     ActivitySummarySerializer,
     AIRecommendationSerializer,
@@ -59,8 +60,38 @@ from driveros.services import segments as segment_service
 
 
 def _driver_for(request) -> Driver:
-    """Resolve the authenticated driver; 404 if unlinked."""
+    """Resolve the driver a request acts on.
+
+    - A **driver** resolves to their own profile (never to another
+      driver, and never to a client-supplied ID).
+    - A **staff** member must name the driver they are inspecting via
+      the ``driver_ref`` query parameter. A staff request without it
+      is rejected, so staff can never bulk-read arbitrary drivers by
+      omission.
+
+    Returns 404 when the referenced driver does not exist.
+    """
+    if request.user.is_staff:
+        driver_ref = request.query_params.get('driver_ref')
+        if not driver_ref:
+            raise PermissionDenied(
+                'Staff requests must name the driver with ?driver_ref=<ref>.'
+            )
+        return get_object_or_404(Driver, driver_ref=driver_ref)
     return get_object_or_404(Driver, user=request.user)
+
+
+def _require_driver_actor(request) -> None:
+    """Reject staff on driver-reported mutations.
+
+    Staff may inspect a driver's data, but actions that are *reported by
+    the driver* (submitting a need, an offer-view event, feedback) must
+    come from that driver, so the source of the record stays truthful.
+    """
+    if request.user.is_staff:
+        raise PermissionDenied(
+            'Only the driver can perform this action.'
+        )
 
 
 def _parse_period(request) -> tuple[dt.date, dt.date]:
@@ -79,9 +110,12 @@ def _parse_period(request) -> tuple[dt.date, dt.date]:
 
 
 class DriverMeViewSet(viewsets.GenericViewSet, mixins.RetrieveModelMixin):
-    """Driver profile and partnership history (driver-facing)."""
+    """Driver profile and partnership history (driver-facing).
 
-    permission_classes = [IsAuthenticated, IsDriver]
+    Staff may inspect a driver by passing ``?driver_ref=...``.
+    """
+
+    permission_classes = [IsAuthenticated, IsDriverOrStaff]
     serializer_class = DriverProfileSerializer
 
     def list(self, request, *args, **kwargs):
@@ -99,7 +133,12 @@ class DriverMeViewSet(viewsets.GenericViewSet, mixins.RetrieveModelMixin):
 
     @action(detail=False, methods=['patch'])
     def preferences(self, request):
-        """Update notification preferences and locale (correctable)."""
+        """Update notification preferences and locale (correctable).
+
+        Driver-only: a staff member inspecting a driver must not be
+        able to rewrite that driver's settings.
+        """
+        _require_driver_actor(request)
         driver = _driver_for(request)
         allowed = {'preferred_locale', 'time_zone', 'notification_preferences'}
         for field in allowed:
@@ -112,7 +151,7 @@ class DriverMeViewSet(viewsets.GenericViewSet, mixins.RetrieveModelMixin):
 class DriverActivityViewSet(viewsets.GenericViewSet):
     """Activity summaries and trip history (driver-facing)."""
 
-    permission_classes = [IsAuthenticated, IsDriver]
+    permission_classes = [IsAuthenticated, IsDriverOrStaff]
 
     @action(detail=False, methods=['get'])
     def summary(self, request):
@@ -143,7 +182,7 @@ class DriverActivityViewSet(viewsets.GenericViewSet):
 class DriverEarningsViewSet(viewsets.GenericViewSet):
     """Earnings and operating-cost summaries (driver-facing)."""
 
-    permission_classes = [IsAuthenticated, IsDriver]
+    permission_classes = [IsAuthenticated, IsDriverOrStaff]
 
     @action(detail=False, methods=['get'])
     def summary(self, request):
@@ -157,7 +196,7 @@ class DriverEarningsViewSet(viewsets.GenericViewSet):
 class DriverSegmentViewSet(viewsets.GenericViewSet):
     """Segment assignment and lifecycle/churn status (driver-facing)."""
 
-    permission_classes = [IsAuthenticated, IsDriver]
+    permission_classes = [IsAuthenticated, IsDriverOrStaff]
 
     @action(detail=False, methods=['get'])
     def current(self, request):
@@ -193,7 +232,7 @@ class DriverSegmentViewSet(viewsets.GenericViewSet):
 class DriverIncentiveViewSet(viewsets.GenericViewSet):
     """Eligible offers, detail, progress, and exposure events."""
 
-    permission_classes = [IsAuthenticated, IsDriver]
+    permission_classes = [IsAuthenticated, IsDriverOrStaff]
     throttle_scope = 'driver_api'
 
     @action(detail=False, methods=['get'])
@@ -238,6 +277,7 @@ class DriverIncentiveViewSet(viewsets.GenericViewSet):
     @action(detail=True, methods=['post'])
     def events(self, request, pk=None):
         """Ingest exposure events (viewed/accepted) with dedup keys."""
+        _require_driver_actor(request)
         driver = _driver_for(request)
         offer = get_object_or_404(DriverOffer, pk=pk, driver=driver)
         event_type = request.data.get('event_type')
@@ -266,7 +306,7 @@ class DriverRecommendationViewSet(
 ):
     """Personalized daily actions and growth plans (driver-facing)."""
 
-    permission_classes = [IsAuthenticated, IsDriver]
+    permission_classes = [IsAuthenticated, IsDriverOrStaff]
     serializer_class = AIRecommendationSerializer
 
     def get_queryset(self):
@@ -281,6 +321,7 @@ class DriverRecommendationViewSet(
 
     @action(detail=True, methods=['post'])
     def feedback(self, request, pk=None):
+        _require_driver_actor(request)
         driver = _driver_for(request)
         rec = get_object_or_404(AIRecommendation, pk=pk, driver=driver)
         serializer = RecommendationFeedbackSerializer(data=request.data)
@@ -304,13 +345,14 @@ class DriverNeedViewSet(
 ):
     """Driver needs: list own, submit new (driver-reported)."""
 
-    permission_classes = [IsAuthenticated, IsDriver]
+    permission_classes = [IsAuthenticated, IsDriverOrStaff]
     serializer_class = DriverNeedSerializer
 
     def get_queryset(self):
         return DriverNeed.objects.filter(driver=_driver_for(self.request))
 
     def perform_create(self, serializer):
+        _require_driver_actor(self.request)
         driver = _driver_for(self.request)
         serializer.save(
             driver=driver,

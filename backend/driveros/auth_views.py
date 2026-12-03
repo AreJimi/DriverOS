@@ -30,10 +30,17 @@ fully active for the Django admin and any browser flows.
 
 **A 403 from this endpoint is never a CSRF problem.** The endpoint
 returns 403 only when the credentials are valid but the account cannot
-use the driver app (staff account, no linked ``Driver`` profile, or a
-deactivated driver). Every error response carries both a human-readable
-``detail`` and a stable machine-readable ``code`` so clients can show
-an actionable message instead of a generic "access denied".
+use the driver app (no linked ``Driver`` profile, or a deactivated
+driver). Every error response carries both a human-readable ``detail``
+and a stable machine-readable ``code`` so clients can show an actionable
+message instead of a generic "access denied".
+
+**Staff accounts may sign in too.** Operations, support, and analytics
+staff use the same app to inspect a driver. The login response then
+carries ``role: 'staff'`` (instead of ``role: 'driver'``) and no driver
+payload; staff must name the driver they are inspecting with
+``?driver_ref=...`` on the driver-facing endpoints, and driver-reported
+mutations stay driver-only.
 """
 
 from __future__ import annotations
@@ -63,7 +70,6 @@ HANDOFF_TOKEN_TTL_SECONDS = 120
 # clients can react without parsing human-readable prose. The mobile
 # app maps them to localized, actionable messages.
 ERROR_NOT_A_DRIVER = 'not_a_driver'
-ERROR_STAFF_ACCOUNT = 'staff_account'
 ERROR_ACCOUNT_NOT_ACTIVE = 'account_not_active'
 ERROR_INVALID_CREDENTIALS = 'invalid_credentials'
 ERROR_MISSING_FIELDS = 'missing_fields'
@@ -175,16 +181,23 @@ class LoginView(APIView):
 
         driver = getattr(user, 'driver_profile', None)
         if driver is None:
-            # Staff/internal accounts are not driver identities. Say so
-            # explicitly instead of a generic "forbidden" so the client
-            # can show a helpful message rather than "access denied".
             if user.is_staff:
-                return _error(
-                    'This is a staff account. Use the DriverOS app with a '
-                    'driver account.',
-                    ERROR_STAFF_ACCOUNT,
-                    status.HTTP_403_FORBIDDEN,
+                # Staff sign in to the same app and inspect a driver by
+                # reference (?driver_ref=...). The response tells the
+                # client which role was granted so the UI can adjust.
+                token, _ = Token.objects.get_or_create(user=user)
+                AuditEvent.objects.create(
+                    actor=user,
+                    action='auth.login',
+                    object_type='User',
+                    object_id=str(user.pk),
+                    detail={'source': 'mobile_app', 'role': 'staff'},
                 )
+                return Response({
+                    'token': token.key,
+                    'role': 'staff',
+                    'user': {'username': user.username},
+                })
             return _error(
                 'This account is not linked to a driver profile. Contact '
                 'support to link your driver account.',
@@ -208,11 +221,13 @@ class LoginView(APIView):
             action='auth.login',
             object_type='Driver',
             object_id=str(driver.pk),
-            detail={'source': 'mobile_app'},
+            detail={'source': 'mobile_app', 'role': 'driver'},
         )
-        return Response(
-            {'token': token.key, 'driver': _driver_payload(driver)}
-        )
+        return Response({
+            'token': token.key,
+            'role': 'driver',
+            'driver': _driver_payload(driver),
+        })
 
 
 class SuperappHandoffView(APIView):

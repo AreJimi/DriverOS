@@ -85,6 +85,13 @@ class ApiClient {
   final TokenStore tokenStore;
   final String baseUrl;
 
+  /// The driver a **staff** session is inspecting.
+  ///
+  /// The backend requires staff requests to name the driver they are
+  /// reading (`?driver_ref=...`); driver sessions never send it and
+  /// always resolve to their own profile.
+  String? inspectedDriverRef;
+
   /// Optional callback invoked when the backend returns 401 so the app
   /// shell can clear the session and route back to login.
   void Function()? onUnauthorized;
@@ -96,6 +103,14 @@ class ApiClient {
   })  : _http = httpClient ?? http.Client(),
         tokenStore = tokenStore ?? InMemoryTokenStore();
 
+  /// Append the staff driver selector to [path] when one is set.
+  String _withDriverRef(String path) {
+    final ref = inspectedDriverRef;
+    if (ref == null || ref.isEmpty) return path;
+    final separator = path.contains('?') ? '&' : '?';
+    return '$path${separator}driver_ref=${Uri.encodeComponent(ref)}';
+  }
+
   Future<Map<String, String>> _headers() async {
     final token = await tokenStore.read();
     return {
@@ -105,19 +120,29 @@ class ApiClient {
   }
 
   /// GET a JSON list endpoint.
+  ///
+  /// The backend paginates list endpoints and returns
+  /// ``{"count": ..., "results": [...]}``; a bare JSON array is also
+  /// accepted so the client works with both shapes.
   Future<List<dynamic>> getList(String path) async {
     final response = await _http.get(
-      Uri.parse('$baseUrl$path'),
+      Uri.parse('$baseUrl${_withDriverRef(path)}'),
       headers: await _headers(),
     );
     _throwForStatus(response);
-    return jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is List<dynamic>) return decoded;
+    if (decoded is Map<String, dynamic>) {
+      final results = decoded['results'];
+      if (results is List<dynamic>) return results;
+    }
+    return const [];
   }
 
   /// GET a JSON object endpoint.
   Future<Map<String, dynamic>> getObject(String path) async {
     final response = await _http.get(
-      Uri.parse('$baseUrl$path'),
+      Uri.parse('$baseUrl${_withDriverRef(path)}'),
       headers: await _headers(),
     );
     _throwForStatus(response);
@@ -131,7 +156,7 @@ class ApiClient {
     Map<String, dynamic> body,
   ) async {
     final response = await _http.post(
-      Uri.parse('$baseUrl$path'),
+      Uri.parse('$baseUrl${_withDriverRef(path)}'),
       headers: {...await _headers(), 'Content-Type': 'application/json'},
       body: jsonEncode(body),
     );

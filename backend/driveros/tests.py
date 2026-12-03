@@ -406,10 +406,56 @@ class DriverAPIAuthorizationTests(TestCase):
         # IsDriver permission blocks non-drivers before view dispatch.
         self.assertIn(response.status_code, (403, 404))
 
-    def test_staff_cannot_use_driver_endpoints(self):
+    def test_staff_cannot_use_driver_endpoints_without_a_driver_ref(self):
+        """Staff must name the driver they are inspecting.
+
+        Without ``?driver_ref=`` a staff request is rejected, so staff
+        can never bulk-read drivers by omission.
+        """
         self.client.force_login(self.staff)
         response = self.client.get('/api/v1/drivers/me/')
         self.assertEqual(response.status_code, 403)
+
+    def test_staff_can_inspect_a_named_driver(self):
+        self.client.force_login(self.staff)
+        response = self.client.get('/api/v1/drivers/me/?driver_ref=D-A')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['driver_ref'], 'D-A')
+
+    def test_staff_cannot_read_a_driver_they_did_not_name(self):
+        self.client.force_login(self.staff)
+        response = self.client.get('/api/v1/activity/summary/?driver_ref=D-B')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['completed_trips'], 0)
+
+    def test_staff_cannot_submit_driver_reported_data(self):
+        """Driver-reported mutations stay driver-only."""
+        rec = AIRecommendation.objects.create(
+            driver=self.driver_a,
+            recommendation_type='daily_action',
+            action='Synthetic suggested action',
+            model_version='rules-v1',
+        )
+        self.client.force_login(self.staff)
+        response = self.client.post(
+            f'/api/v1/recommendations/{rec.pk}/feedback/',
+            data={'is_useful': False, 'comment': 'Not relevant'},
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 403)
+        rec.refresh_from_db()
+        self.assertEqual(rec.status, 'proposed')
+
+    def test_staff_cannot_change_driver_preferences(self):
+        self.client.force_login(self.staff)
+        response = self.client.patch(
+            '/api/v1/drivers/me/preferences/?driver_ref=D-A',
+            data={'preferred_locale': 'fa'},
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 403)
+        self.driver_a.refresh_from_db()
+        self.assertEqual(self.driver_a.preferred_locale, '')
 
     def test_staff_can_evaluate_eligibility(self):
         self.client.force_login(self.staff)
@@ -546,14 +592,22 @@ class AuthAPITests(TestCase):
             username='staff_auth', password='test-pass-123', is_staff=True
         )
         response = self._login({'username': 'staff_auth', 'password': 'test-pass-123'})
-        self.assertEqual(response.status_code, 403)
-        self.assertEqual(response.json()['code'], 'staff_account')
+        # Staff may sign in; the role tells the client what it may do.
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['role'], 'staff')
+        self.assertIn('token', response.json())
 
         outsider = User.objects.create_user(username='outsider_auth', password='test-pass-123')
         response = self._login({'username': 'outsider_auth', 'password': 'test-pass-123'})
         self.assertEqual(response.status_code, 403)
         self.assertIn('not linked to a driver profile', response.json()['detail'])
         self.assertEqual(response.json()['code'], 'not_a_driver')
+
+    def test_login_for_driver_returns_driver_role(self):
+        response = self._login({'username': 'driver_auth', 'password': 'test-pass-123'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['role'], 'driver')
+        self.assertEqual(response.json()['driver']['driver_ref'], 'D-AUTH')
 
     def test_login_rejects_deactivated_driver(self):
         driver = make_driver(ref='D-DEACTIVATED')

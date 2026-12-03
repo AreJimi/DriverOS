@@ -18,7 +18,18 @@ with a single auth guard (`lib/app_router.dart`):
 
 `POST /api/v1/auth/login/` with `username` (or email)/`password`
 returns a DRF token. Only users linked to a `Driver` profile may sign
-in.
+in — **and the account must not be staff** (see below).
+
+> **Demo credentials (local backend):** `dev_driver` / `a` — linked to
+> driver `D-DEV-001`. Provision more with
+> `python manage.py create_driver_login --username <name> --driver-ref <ref> --create-driver --password <pw>`.
+>
+> Django **superuser/staff accounts** (e.g. `a`/`a` created with
+> `createsuperuser`) are *not* driver accounts: login returns
+> `role: 'staff'` with no driver payload, and every driver-facing
+> endpoint then demands `?driver_ref=...`, which this app does not
+> send — so all data screens fail. The mobile app is driver-only for
+> data; use a driver login.
 
 > **Why Django's built-in `LoginView` returns 403 for this app:**
 > `django.contrib.auth.views.LoginView` is a *browser* form view — it

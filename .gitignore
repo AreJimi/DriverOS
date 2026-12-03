@@ -2,3 +2,4 @@
 .DS_Store
 **/migrations/0*
 __pycache__/
+*.py[cod]

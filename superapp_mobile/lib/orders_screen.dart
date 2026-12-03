@@ -30,34 +30,34 @@ const List<_DemoOrder> _orders = [
   _DemoOrder(
     icon: Icons.local_taxi_rounded,
     tint: SnappColors.green,
-    title: 'Ride to Tajrish',
-    subtitle: 'Azadi Tower → Tajrish · Today, 08:12',
-    amount: '185,000 T',
-    status: 'Completed',
+    title: 'سفر به تجریش',
+    subtitle: 'برج آزادی ← تجریش · امروز، ۰۸:۱۲',
+    amount: '۱۸۵٬۰۰۰ ت',
+    status: 'انجام شد',
   ),
   _DemoOrder(
     icon: Icons.restaurant_rounded,
     tint: SnappColors.coral,
-    title: 'Snapp Food · Pizza Napoli',
-    subtitle: 'Delivered to Valiasr St. · Yesterday, 21:40',
-    amount: '420,000 T',
-    status: 'Delivered',
+    title: 'اسنپ فود · پیتزا ناپولی',
+    subtitle: 'تحویل در خیابان ولی‌عصر · دیروز، ۲۱:۴۰',
+    amount: '۴۲۰٬۰۰۰ ت',
+    status: 'تحویل شد',
   ),
   _DemoOrder(
     icon: Icons.shopping_basket_rounded,
     tint: SnappColors.violet,
-    title: 'Snapp Market · Weekly groceries',
-    subtitle: 'Delivered to Valiasr St. · Nov 30, 18:05',
-    amount: '1,150,000 T',
-    status: 'Delivered',
+    title: 'سوپرمارکت · خرید هفتگی',
+    subtitle: 'تحویل در خیابان ولی‌عصر · ۳۰ آذر، ۱۸:۰۵',
+    amount: '۱٬۱۵۰٬۰۰۰ ت',
+    status: 'تحویل شد',
   ),
   _DemoOrder(
     icon: Icons.local_shipping_rounded,
     tint: SnappColors.sky,
-    title: 'Snapp Box · Documents to Vanak',
-    subtitle: 'Delivered · Nov 28, 12:30',
-    amount: '95,000 T',
-    status: 'Delivered',
+    title: 'اسنپ باکس · بسته به ونک',
+    subtitle: 'تحویل شد · ۲۸ آذر، ۱۲:۳۰',
+    amount: '۹۵٬۰۰۰ ت',
+    status: 'تحویل شد',
   ),
 ];
 
@@ -73,7 +73,7 @@ class OrdersScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
         children: [
           const Text(
-            'Orders',
+            'سفارش‌ها',
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.w800,
@@ -83,19 +83,19 @@ class OrdersScreen extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           const Text(
-            'All orders and requests from every Snapp venture.',
+            'همه سفارش‌ها و درخواست‌های سرویس‌های اسنپ.',
             style: TextStyle(fontSize: 12.5, color: SnappColors.inkSoft),
           ),
           const SizedBox(height: 18),
           const Row(
             children: [
-              _FilterChip(label: 'All', selected: true),
+              _FilterChip(label: 'همه', selected: true),
               SizedBox(width: 8),
-              _FilterChip(label: 'Rides'),
+              _FilterChip(label: 'سفر'),
               SizedBox(width: 8),
-              _FilterChip(label: 'Food'),
+              _FilterChip(label: 'غذا'),
               SizedBox(width: 8),
-              _FilterChip(label: 'Market'),
+              _FilterChip(label: 'سوپرمارکت'),
             ],
           ),
           const SizedBox(height: 18),
@@ -116,7 +116,7 @@ class OrdersScreen extends StatelessWidget {
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Older receipts and invoices live in the full Snapp app.',
+                    'رسیدها و فاکتورهای قدیمی‌تر در اپلیکیشن کامل اسنپ است.',
                     style: TextStyle(
                       fontSize: 11.5,
                       color: SnappColors.inkSoft,

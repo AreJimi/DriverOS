@@ -40,7 +40,7 @@ void main() {
         expect(find.byKey(Key('service-$id')), findsOneWidget);
       }
       expect(find.byKey(const Key('superapp-nav')), findsOneWidget);
-      expect(find.text('Home'), findsWidgets);
+      expect(find.text('خانه'), findsWidgets);
     });
 
     testWidgets('service tiles never navigate (links do not work)', (
@@ -52,7 +52,7 @@ void main() {
       await tester.tap(find.byKey(const Key('service-food')));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Coming Soon'), findsOneWidget);
+      expect(find.textContaining('به‌زودی'), findsOneWidget);
       // Still on the home screen — no venture route was pushed.
       expect(find.byKey(const Key('home-screen')), findsOneWidget);
     });
@@ -88,7 +88,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('my-snapp-sheet')), findsOneWidget);
-      expect(find.text('Support'), findsOneWidget);
+      expect(find.text('پشتیبانی'), findsOneWidget);
     });
 
     testWidgets('ride view opens from the Where-to card and stays inert', (
@@ -108,7 +108,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('request-snapp')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('no real ride is requested'), findsOneWidget);
+      expect(find.textContaining('سفر واقعی درخواست نمی‌شود'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('ride-back')));
       await tester.pumpAndSettle();
@@ -158,7 +158,7 @@ void main() {
       expect(launched.single.scheme, 'driveros');
       expect(launched.single.host, 'superapp');
       expect(launched.single.queryParameters['token'], 'synthetic-handoff');
-      expect(find.textContaining('single-use handoff link'), findsOneWidget);
+      expect(find.textContaining('یک‌بارمصرف'), findsOneWidget);
     });
 
     testWidgets('still opens the driver app when the backend is unreachable', (
@@ -184,7 +184,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(launched.single.toString(), 'driveros://superapp');
-      expect(find.textContaining('sign in once'), findsOneWidget);
+      expect(find.textContaining('یک بار'), findsOneWidget);
     });
 
     testWidgets('reports failure when the driver app cannot be opened', (
@@ -210,7 +210,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(launched, hasLength(1)); // the bare link, after the backend failed
-      expect(find.textContaining('Could not open DriverOS'), findsOneWidget);
+      expect(find.textContaining('DriverOS باز نشد'), findsOneWidget);
     });
 
     test('HTML error pages do not break the handoff (falls back)', () async {

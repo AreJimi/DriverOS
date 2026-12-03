@@ -27,30 +27,30 @@ class _DemoVoucher {
 const List<_DemoVoucher> _vouchers = [
   _DemoVoucher(
     code: 'SNAPP20',
-    title: '20% off up to 50,000 T',
-    subtitle: 'Rides in Tehran · max 3 uses',
-    expiry: 'Expires in 12 days',
+    title: '۲۰٪ تخفیف تا ۵۰٬۰۰۰ تومان',
+    subtitle: 'سفر در تهران · حداکثر ۳ بار',
+    expiry: '۱۲ روز دیگر منقضی می‌شود',
     tint: SnappColors.green,
   ),
   _DemoVoucher(
     code: 'FOODFRIDAY',
-    title: '35,000 T off food orders',
-    subtitle: 'Snapp Food · Fridays only',
-    expiry: 'Expires in 5 days',
+    title: '۳۵٬۰۰۰ تومان تخفیف سفارش غذا',
+    subtitle: 'اسنپ فود · فقط جمعه‌ها',
+    expiry: '۵ روز دیگر منقضی می‌شود',
     tint: SnappColors.coral,
   ),
   _DemoVoucher(
     code: 'MARKET10',
-    title: '10% off market baskets',
-    subtitle: 'Snapp Market · over 300,000 T',
-    expiry: 'Expires in 21 days',
+    title: '۱۰٪ تخفیف سبد سوپرمارکت',
+    subtitle: 'سوپرمارکت · بالای ۳۰۰٬۰۰۰ تومان',
+    expiry: '۲۱ روز دیگر منقضی می‌شود',
     tint: SnappColors.violet,
   ),
   _DemoVoucher(
     code: 'GOLDBOX',
-    title: 'Free Snapp Box delivery',
-    subtitle: 'Within Tehran · 2 remaining',
-    expiry: 'Expires in 30 days',
+    title: 'ارسال رایگان اسنپ باکس',
+    subtitle: 'داخل تهران · ۲ بار باقی‌مانده',
+    expiry: '۳۰ روز دیگر منقضی می‌شود',
     tint: SnappColors.sky,
   ),
 ];
@@ -67,7 +67,7 @@ class VouchersScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
         children: [
           const Text(
-            'My Vouchers',
+            'تخفیف‌های من',
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.w800,
@@ -77,7 +77,7 @@ class VouchersScreen extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Discounts waiting to be used.',
+            'تخفیف‌هایی که منتظر استفاده‌اند.',
             style: TextStyle(fontSize: 12.5, color: SnappColors.inkSoft),
           ),
           const SizedBox(height: 18),
@@ -102,8 +102,8 @@ class VouchersScreen extends StatelessWidget {
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Preview — vouchers are decorative and cannot be '
-                    'redeemed here.',
+                    'پیش‌نمایش — تخفیف‌ها نمایشی‌اند و اینجا '
+                    'قابل استفاده نیستند.',
                     style: TextStyle(
                       fontSize: 11.5,
                       color: SnappColors.inkSoft,

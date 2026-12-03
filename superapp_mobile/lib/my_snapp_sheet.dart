@@ -19,15 +19,15 @@ class _ProfileRow {
 }
 
 const List<_ProfileRow> _rows = [
-  _ProfileRow(icon: Icons.receipt_long_rounded, title: 'Orders'),
-  _ProfileRow(icon: Icons.card_giftcard_rounded, title: 'Snapp Club'),
-  _ProfileRow(icon: Icons.workspace_premium_rounded, title: 'Snapp Pro'),
-  _ProfileRow(icon: Icons.favorite_rounded, title: 'Golden Return'),
-  _ProfileRow(icon: Icons.headset_mic_rounded, title: 'Support'),
-  _ProfileRow(icon: Icons.currency_exchange_rounded, title: 'Invite friends'),
-  _ProfileRow(icon: Icons.chat_bubble_rounded, title: 'Messages'),
-  _ProfileRow(icon: Icons.settings_rounded, title: 'Settings'),
-  _ProfileRow(icon: Icons.description_rounded, title: 'Terms and conditions'),
+  _ProfileRow(icon: Icons.receipt_long_rounded, title: 'سفارش‌ها'),
+  _ProfileRow(icon: Icons.card_giftcard_rounded, title: 'اسنپ کلاب'),
+  _ProfileRow(icon: Icons.workspace_premium_rounded, title: 'اسنپ پرو'),
+  _ProfileRow(icon: Icons.favorite_rounded, title: 'بازگشت طلایی'),
+  _ProfileRow(icon: Icons.headset_mic_rounded, title: 'پشتیبانی'),
+  _ProfileRow(icon: Icons.currency_exchange_rounded, title: 'دعوت دوستان'),
+  _ProfileRow(icon: Icons.chat_bubble_rounded, title: 'پیام‌ها'),
+  _ProfileRow(icon: Icons.settings_rounded, title: 'تنظیمات'),
+  _ProfileRow(icon: Icons.description_rounded, title: 'شرایط و قوانین'),
 ];
 
 /// Shows the profile sheet above the current screen.
@@ -78,11 +78,11 @@ class MySnappSheet extends StatelessWidget {
               const Row(
                 children: [
                   Expanded(
-                    child: _WalletTile(label: 'Wallet', value: '245,000 T'),
+                    child: _WalletTile(label: 'کیف پول', value: '۲۴۵٬۰۰۰ ت'),
                   ),
                   SizedBox(width: 10),
                   Expanded(
-                    child: _WalletTile(label: 'Points', value: '1,240 Pts'),
+                    child: _WalletTile(label: 'امتیاز', value: '۱٬۲۴۰ امتیاز'),
                   ),
                 ],
               ),
@@ -96,14 +96,14 @@ class MySnappSheet extends StatelessWidget {
                     ScaffoldMessenger.of(context)
                       ..hideCurrentSnackBar()
                       ..showSnackBar(
-                        SnackBar(content: Text('${row.title} — coming soon')),
+                        SnackBar(content: Text('${row.title} — به‌زودی')),
                       );
                   },
                 ),
               ),
               const SizedBox(height: 12),
               const Text(
-                'Snapp superapp · preview build',
+                'سوپراپ اسنپ · نسخه پیش‌نمایش',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 10.5, color: SnappColors.inkSoft),
               ),
@@ -142,7 +142,7 @@ class _ProfileHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Sara Rahimi',
+                'سارا رحیمی',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
@@ -151,7 +151,7 @@ class _ProfileHeader extends StatelessWidget {
               ),
               SizedBox(height: 3),
               Text(
-                '+98 912 000 0000 · Gold member',
+                '۰۹۱۲ ۰۰۰ ۰۰۰۰ · عضو طلایی',
                 style: TextStyle(fontSize: 11.5, color: SnappColors.inkSoft),
               ),
             ],
@@ -185,7 +185,7 @@ class _ProBadge extends StatelessWidget {
           ),
           SizedBox(width: 4),
           Text(
-            'PRO',
+            'پرو',
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w800,

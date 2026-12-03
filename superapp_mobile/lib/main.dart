@@ -9,6 +9,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'club_screen.dart';
 import 'driver_os_link.dart';
@@ -39,6 +40,11 @@ class SuperappApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       locale: const Locale('fa'),
       supportedLocales: const [Locale('fa')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       // The whole preview is mirrored like the real RTL superapp.
       builder: (context, child) => Directionality(
         textDirection: TextDirection.rtl,

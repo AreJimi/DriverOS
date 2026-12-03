@@ -23,18 +23,18 @@ class _ClubReward {
 const List<_ClubReward> _rewards = [
   _ClubReward(
     icon: Icons.local_taxi_rounded,
-    title: '40,000 T ride credit',
-    cost: '800 Pts',
+    title: 'اعتبار ۴۰٬۰۰۰ تومانی سفر',
+    cost: '۸۰۰ امتیاز',
   ),
   _ClubReward(
     icon: Icons.restaurant_rounded,
-    title: 'Free delivery week',
-    cost: '500 Pts',
+    title: 'هفته ارسال رایگان',
+    cost: '۵۰۰ امتیاز',
   ),
   _ClubReward(
     icon: Icons.local_offer_rounded,
-    title: 'Mystery voucher',
-    cost: '300 Pts',
+    title: 'تخفیف رمزی',
+    cost: '۳۰۰ امتیاز',
   ),
 ];
 
@@ -50,7 +50,7 @@ class ClubScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
         children: [
           const Text(
-            'Snapp Club',
+            'اسنپ کلاب',
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.w800,
@@ -60,14 +60,14 @@ class ClubScreen extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Earn points with every order, spend them on rewards.',
+            'با هر سفارش امتیاز بگیرید و جایزه خرج کنید.',
             style: TextStyle(fontSize: 12.5, color: SnappColors.inkSoft),
           ),
           const SizedBox(height: 18),
           const _TierCard(),
           const SizedBox(height: 22),
           const Text(
-            'Rewards for you',
+            'جایزه‌های شما',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
@@ -96,7 +96,7 @@ class ClubScreen extends StatelessWidget {
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Preview — club data is sample content for the demo.',
+                    'پیش‌نمایش — داده‌های کلاب نمونه برای دمو است.',
                     style: TextStyle(
                       fontSize: 11.5,
                       color: SnappColors.inkSoft,
@@ -140,7 +140,7 @@ class _TierCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(100),
                 ),
                 child: const Text(
-                  'GOLD TIER',
+                  'سطح طلایی',
                   style: TextStyle(
                     fontSize: 9.5,
                     fontWeight: FontWeight.w800,
@@ -159,7 +159,7 @@ class _TierCard extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           const Text(
-            '1,240 Pts',
+            '۱٬۲۴۰ امتیاز',
             style: TextStyle(
               fontSize: 30,
               fontWeight: FontWeight.w800,
@@ -181,7 +181,7 @@ class _TierCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            '210 Pts to Platinum',
+            '۲۱۰ امتیاز تا پلاتینیوم',
             style: TextStyle(
               fontSize: 11.5,
               color: Colors.white.withValues(alpha: 0.75),

@@ -32,25 +32,25 @@ class _HomeScreenState extends State<HomeScreen> {
 
   static const List<_Promo> _promos = [
     _Promo(
-      tag: 'Campaign',
-      title: '20% off your next 3 rides',
-      caption: 'Use code SNAPP20 at checkout',
+      tag: 'کمپین',
+      title: '۲۰٪ تخفیف ۳ سفر بعدی شما',
+      caption: 'با کد SNAPP20 در پرداخت',
       icon: Icons.local_taxi_rounded,
       start: SnappColors.green,
       end: SnappColors.greenDeep,
     ),
     _Promo(
-      tag: 'Snapp Food',
-      title: 'Free delivery this week',
-      caption: 'On your first food order',
+      tag: 'اسنپ فود',
+      title: 'ارسال رایگان این هفته',
+      caption: 'روی اولین سفارش غذای شما',
       icon: Icons.restaurant_rounded,
       start: SnappColors.coral,
       end: SnappColors.amber,
     ),
     _Promo(
-      tag: 'Snapp Doctor',
-      title: 'Doctors on demand',
-      caption: 'Video visits, around the clock',
+      tag: 'اسنپ دکتر',
+      title: 'پزشک در دسترس، همه‌روزه',
+      caption: 'ویزیت آنلاین، شبانه‌روز',
       icon: Icons.medical_services_rounded,
       start: SnappColors.sky,
       end: SnappColors.violet,
@@ -78,21 +78,21 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
         children: [
           _SearchBar(
-            onSearchTap: () => _preview('Search — Coming Soon'),
+            onSearchTap: () => _preview('جست‌وجو — به‌زودی'),
             onAvatarTap: () => showMySnappSheet(context),
           ),
           const SizedBox(height: 16),
           _SnappPlusBanner(onPreview: _preview),
           const SizedBox(height: 20),
           const _SectionHeader(
-            title: 'Snapp services',
-            action: 'All Services',
+            title: 'سرویس‌های اسنپ',
+            action: 'همه سرویس‌ها',
             bullet: SnappColors.green,
           ),
           const SizedBox(height: 12),
           _ServicesPanel(
             onServiceTap: (service) =>
-                _preview('${service.label} — Coming Soon'),
+                _preview('${service.label} — به‌زودی'),
           ),
           const SizedBox(height: 20),
           _DriverOsCard(link: widget.link, onPreview: _preview),
@@ -109,7 +109,7 @@ class _HomeScreenState extends State<HomeScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text(
-                'For you',
+                'مخصوص شما',
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -174,7 +174,7 @@ class _SearchBar extends StatelessWidget {
                   ),
                   SizedBox(width: 8),
                   Text(
-                    'Search Snapp services',
+                    'جست‌وجو در سرویس‌های اسنپ',
                     style: TextStyle(
                       fontSize: 12.5,
                       color: SnappColors.inkSoft,
@@ -218,7 +218,7 @@ class _SnappPlusBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       borderRadius: BorderRadius.circular(20),
-      onTap: () => onPreview('Snapp Plus — Coming Soon'),
+      onTap: () => onPreview('اسنپ پلاس — به‌زودی'),
       child: Container(
         height: 92,
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -252,7 +252,7 @@ class _SnappPlusBanner extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    'Snapp Plus',
+                    'اسنپ پلاس',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
@@ -261,7 +261,7 @@ class _SnappPlusBanner extends StatelessWidget {
                   ),
                   SizedBox(height: 4),
                   Text(
-                    'Ride free — 2,000,000 T in prizes for 40 winners',
+                    'سفرهای رایگان — ۲٬۰۰۰٬۰۰۰ تومان جایزه برای ۴۰ نفر',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -280,7 +280,7 @@ class _SnappPlusBanner extends StatelessWidget {
                 borderRadius: BorderRadius.circular(100),
               ),
               child: const Text(
-                'Get it',
+                'دریافت کنید',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
@@ -351,7 +351,7 @@ class _WhereToCard extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            'Where to?',
+                            'به کجا؟',
                             style: TextStyle(
                               fontSize: 21,
                               fontWeight: FontWeight.w800,
@@ -361,7 +361,7 @@ class _WhereToCard extends StatelessWidget {
                           ),
                           SizedBox(height: 6),
                           Text(
-                            'Ride with Snapp in a few taps',
+                            'با اسنپ در چند ضربه سفر کنید',
                             style: TextStyle(
                               fontSize: 12.5,
                               color: SnappColors.inkSoft,
@@ -779,7 +779,7 @@ class _ClubPointsCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Snapp Club',
+                  'اسنپ کلاب',
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
@@ -788,7 +788,7 @@ class _ClubPointsCard extends StatelessWidget {
                 ),
                 SizedBox(height: 2),
                 Text(
-                  '210 Pts to the Gold tier',
+                  '۲۱۰ امتیاز تا سطح طلایی',
                   style: TextStyle(fontSize: 11.5, color: SnappColors.inkSoft),
                 ),
               ],
@@ -798,7 +798,7 @@ class _ClubPointsCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '1,240',
+                '۱٬۲۴۰',
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
@@ -806,7 +806,7 @@ class _ClubPointsCard extends StatelessWidget {
                 ),
               ),
               Text(
-                'Pts',
+                'امتیاز',
                 style: TextStyle(fontSize: 10, color: SnappColors.inkSoft),
               ),
             ],
@@ -826,7 +826,7 @@ class _Footer extends StatelessWidget {
     return const Column(
       children: [
         Text(
-          'Everything for Everyone',
+          'همه‌چیز برای همه',
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w700,
@@ -835,8 +835,8 @@ class _Footer extends StatelessWidget {
         ),
         SizedBox(height: 6),
         Text(
-          'Preview build — services, campaigns and vouchers are visual '
-          'placeholders. The DriverOS card above is the only live link.',
+          'نسخه پیش‌نمایش — سرویس‌ها، کمپین‌ها و تخفیف‌ها نمایشی '
+          'هستند. کارت DriverOS بالا تنها لینک فعال است.',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 11,
@@ -875,15 +875,15 @@ class _DriverOsCardState extends State<_DriverOsCard> {
     setState(() => _busy = false);
     switch (result) {
       case DriverOsLaunch.handoff:
-        widget.onPreview('DriverOS opened with a single-use handoff link.');
+        widget.onPreview('DriverOS با لینک دستی یک‌بارمصرف باز شد.');
       case DriverOsLaunch.fallback:
         widget.onPreview(
-          'DriverOS opened. The handoff server was unavailable, so sign in '
-          'once there.',
+          'DriverOS باز شد. سرور دستیار در دسترس نبود؛ آنجا یک بار '
+          'وارد شوید.',
         );
       case DriverOsLaunch.failed:
         widget.onPreview(
-          'Could not open DriverOS. Is the driver app installed?',
+          'DriverOS باز نشد. آیا اپلیکیشن راننده نصب است؟',
         );
     }
   }
@@ -923,7 +923,7 @@ class _DriverOsCardState extends State<_DriverOsCard> {
                       children: [
                         const Flexible(
                           child: Text(
-                            'DriverOS for drivers',
+                            'DriverOS برای رانندگان',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -939,7 +939,7 @@ class _DriverOsCardState extends State<_DriverOsCard> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Open the driver app without signing in again.',
+                      'بدون ورود دوباره، اپلیکیشن راننده را باز کنید.',
                       style: TextStyle(
                         fontSize: 12,
                         height: 1.35,
@@ -974,7 +974,7 @@ class _DriverOsCardState extends State<_DriverOsCard> {
                     ),
                   )
                 : const Icon(Icons.open_in_new_rounded, size: 18),
-            label: Text(_busy ? 'Connecting…' : 'Open DriverOS'),
+            label: Text(_busy ? 'در حال اتصال…' : 'باز کردن DriverOS'),
           ),
         ],
       ),
@@ -1000,7 +1000,7 @@ class _LiveChip extends StatelessWidget {
           _Dot(),
           SizedBox(width: 4),
           Text(
-            'LIVE',
+            'فعال',
             style: TextStyle(
               fontSize: 9,
               fontWeight: FontWeight.w800,

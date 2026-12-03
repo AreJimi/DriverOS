@@ -34,7 +34,7 @@ class RideScreen extends StatelessWidget {
                 children: [
                   _RoundButton(
                     key: const Key('ride-back'),
-                    icon: Icons.arrow_back_rounded,
+                    icon: Icons.arrow_forward_rounded,
                     onTap: () => Navigator.of(context).pop(),
                   ),
                   const Spacer(),
@@ -63,7 +63,7 @@ class RideScreen extends StatelessWidget {
                         ),
                         SizedBox(width: 3),
                         Text(
-                          'Tehran',
+                          'تهران',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
@@ -116,27 +116,27 @@ class RideScreen extends StatelessWidget {
                     const Row(
                       children: [
                         _ServiceChip(
-                          label: 'Snapp',
+                          label: 'اسنپ',
                           icon: Icons.local_taxi_rounded,
                           selected: true,
                         ),
                         SizedBox(width: 8),
-                        _ServiceChip(label: 'Eco', icon: Icons.eco_rounded),
+                        _ServiceChip(label: 'اکو', icon: Icons.eco_rounded),
                         SizedBox(width: 8),
                         _ServiceChip(
-                          label: 'Bike',
+                          label: 'موتور',
                           icon: Icons.two_wheeler_rounded,
                         ),
                         SizedBox(width: 8),
                         _ServiceChip(
-                          label: 'Box',
+                          label: 'باکس',
                           icon: Icons.inventory_2_rounded,
                         ),
                       ],
                     ),
                     const SizedBox(height: 18),
                     const Text(
-                      'Suggested places',
+                      'مکان‌های پیشنهادی',
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
@@ -146,32 +146,32 @@ class RideScreen extends StatelessWidget {
                     const SizedBox(height: 4),
                     _PlaceRow(
                       icon: Icons.home_rounded,
-                      title: 'Home',
-                      subtitle: 'Valiasr St.',
+                      title: 'خانه',
+                      subtitle: 'خیابان ولی‌عصر',
                       onTap: () => _preview(
                         context,
-                        'Preview only — ride requests are disabled in this '
-                        'demo.',
+                        'فقط پیش‌نمایش — درخواست سفر در این دمو '
+                        'غیرفعال است.',
                       ),
                     ),
                     _PlaceRow(
                       icon: Icons.work_rounded,
-                      title: 'Work',
-                      subtitle: 'Azadi Tower',
+                      title: 'محل کار',
+                      subtitle: 'برج آزادی',
                       onTap: () => _preview(
                         context,
-                        'Preview only — ride requests are disabled in this '
-                        'demo.',
+                        'فقط پیش‌نمایش — درخواست سفر در این دمو '
+                        'غیرفعال است.',
                       ),
                     ),
                     _PlaceRow(
                       icon: Icons.fitness_center_rounded,
-                      title: 'Gym',
-                      subtitle: 'Tajrish',
+                      title: 'باشگاه',
+                      subtitle: 'تجریش',
                       onTap: () => _preview(
                         context,
-                        'Preview only — ride requests are disabled in this '
-                        'demo.',
+                        'فقط پیش‌نمایش — درخواست سفر در این دمو '
+                        'غیرفعال است.',
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -179,13 +179,13 @@ class RideScreen extends StatelessWidget {
                       key: const Key('request-snapp'),
                       onPressed: () => _preview(
                         context,
-                        'Preview only — no real ride is requested.',
+                        'فقط پیش‌نمایش — هیچ سفر واقعی درخواست نمی‌شود.',
                       ),
-                      child: const Text('Request Snapp'),
+                      child: const Text('درخواست اسنپ'),
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Preview — nothing is sent to Snapp servers.',
+                      'پیش‌نمایش — هیچ داده‌ای به سرورهای اسنپ ارسال نمی‌شود.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 10.5,
@@ -212,7 +212,7 @@ class _SheetHeader extends StatelessWidget {
     return Row(
       children: [
         const Text(
-          'Where to?',
+          'به کجا؟',
           style: TextStyle(
             fontSize: 21,
             fontWeight: FontWeight.w800,
@@ -232,7 +232,7 @@ class _SheetHeader extends StatelessWidget {
               Icon(Icons.schedule_rounded, size: 14, color: SnappColors.green),
               SizedBox(width: 4),
               Text(
-                'Now',
+                'الان',
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
@@ -266,7 +266,7 @@ class _SearchBox extends StatelessWidget {
           SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Try "Azadi Tower" or "Tajrish"',
+              'مثلاً «برج آزادی» یا «تجریش»',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 13, color: SnappColors.inkSoft),
@@ -403,7 +403,7 @@ class _PlaceRow extends StatelessWidget {
               ),
             ),
             const Icon(
-              Icons.chevron_right_rounded,
+              Icons.chevron_left_rounded,
               size: 20,
               color: SnappColors.line,
             ),

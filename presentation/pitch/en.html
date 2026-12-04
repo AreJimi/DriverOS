@@ -433,6 +433,16 @@ main{position:relative;z-index:1}
 .pilot-hours article{padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .pilot-hours strong{display:block;font-size:clamp(28px,4vw,48px);font-variant-numeric:tabular-nums;line-height:1.3}
 .pilot-cost h4{margin:18px 0 6px;font-size:1.08em;font-weight:800}
+/* --- two engines slide --- */
+.eng-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-top:clamp(24px,4vh,44px)}
+.eng-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,2.4vw,28px)}
+.eng-cap{font:600 11px/1.4 ui-monospace,SFMono-Regular,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.eng-card b{display:block;font-size:clamp(19px,1.9vw,26px);margin:8px 0 10px}
+.eng-card p{color:var(--mute);line-height:1.75;max-width:60ch;margin:0 0 14px}
+.eng-stats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.eng-stats i{font:600 12px/1.6 ui-monospace,SFMono-Regular,monospace;font-style:normal;color:var(--g);background:color-mix(in srgb,var(--g) 10%,transparent);border:1px solid var(--line);border-radius:99px;padding:4px 10px}
+.eng-tag{display:inline-block;font-weight:800;font-size:clamp(15px,1.5vw,20px);border-top:2px solid var(--line);padding-top:10px}
+.eng-strip{margin-top:clamp(20px,3vh,34px);padding:14px 18px;border:1px dashed var(--line);border-radius:12px;color:var(--mute);max-width:80ch}
 .road4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:clamp(24px,5vh,50px)}
 .road4 div{border-top:2px solid var(--g);padding-top:12px}
 .road4 b{font:800 17px Unbounded,sans-serif;letter-spacing:-.02em}
@@ -549,7 +559,7 @@ main{position:relative;z-index:1}
     <li data-i="1"><b>Money vs risk</b><span>Who earns Snapp the most, who is at risk, and where incentive money actually went.</span></li>
     <li data-i="2"><b>Act on one driver</b><span>The queue, a profile built from real records, and an offer capped at the driver's commission.</span></li>
    </ol>
-   <a class="btnl hov" href="../dashboard.html">Open the live dashboard →</a>
+   <a class="btnl hov" href="../dashboard-live.html">Open the live dashboard →</a>
   </div>
   <div class="stage"><div class="browser" id="browser">
    <div class="bbar" dir="ltr"><i></i><i></i><i></i><span class="url">driver.snapp / driveros / console</span><span class="live">LIVE</span></div>
@@ -642,6 +652,30 @@ main{position:relative;z-index:1}
    <svg class="ringtxt" viewBox="0 0 200 200" aria-hidden="true"><defs><path id="c2" d="M100,100 m-86,0 a86,86 0 1,1 172,0 a86,86 0 1,1 -172,0"/></defs><text><textPath href="#c2">AGILE RFM · LIVE OFFERS · LIVE DATA · SELF-MAINTAINING · </textPath></text></svg>
    <div id="panes" style="display:grid"></div>
   </div>
+ </div>
+</section>
+
+<!-- 04b TWO ENGINES -->
+<section class="scene" id="engines" data-form="4" data-name="04 / Two engines">
+ <div class="inner">
+  <div class="sh"><div class="no">04</div><div><div class="mono k scr">// how the brain works — nothing hidden</div><h2 class="split-w" style="font-size:clamp(26px,3.4vw,56px)">Two engines. One guard.</h2></div></div>
+  <div class="eng-grid">
+   <div class="eng-card fly-u" dir="ltr">
+    <span class="eng-cap">trained · supervised · explainable</span>
+    <b>ML — the churn model</b>
+    <p>Logistic regression trained on the imported dataset: 961 labelled drivers, 30 features, churn = 14+ idle days. Zero leakage — the dataset's own risk fields are excluded from the inputs. Time-based holdout, class-weighted for the 11% churn rate.</p>
+    <div class="eng-stats"><i>AUC 0.96</i><i>F1 0.72</i><i>every version rollback-able</i></div>
+    <span class="eng-tag g">decides WHO is at risk</span>
+   </div>
+   <div class="eng-card fly-u" dir="ltr">
+    <span class="eng-cap">zero-shot · instructed · guard-checked</span>
+    <b>LLM — the offer agent</b>
+    <p>glm-5.3-flash never saw our data. It reads one privacy-safe brief and picks from offers that already passed the guard. No fine-tuning, no RAG — swap the provider freely. Tokens counted on every answer.</p>
+    <div class="eng-stats"><i>reasoning shown</i><i>fallback labelled</i><i>rule-engine baseline</i></div>
+    <span class="eng-tag g">decides WHAT to offer</span>
+   </div>
+  </div>
+  <p class="eng-strip">The rule engine is the always-on offline baseline. The guard — cost ≤ monthly commission, expected value ≥ cost — re-checks every answer, machine or human. Nothing the model or the agent says ships without passing it.</p>
  </div>
 </section>
 

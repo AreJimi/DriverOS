@@ -16,6 +16,7 @@ urlpatterns = [
     path('simulations/<int:run_id>/', views.SimulationDetailView.as_view(), name='ml-simulation-detail'),
     path('simulations/<int:run_id>/rollback/', views.SimulationRollbackView.as_view(), name='ml-simulation-rollback'),
     path('agents/', views.AgentsView.as_view(), name='ml-agents'),
+    path('driver-audit/', views.DriverAuditView.as_view(), name='ml-driver-audit'),
     path('fleet-offers/', views.FleetOffersView.as_view(), name='ml-fleet-offers'),
     path('agent/select-offer/', views.AgentSelectOfferView.as_view(), name='ml-agent-select-offer'),
 ]

@@ -82,12 +82,26 @@ class StaffFilters {
   }
 }
 
-/// Free-text search: matches driver ref and city (case-insensitive).
+/// Free-text search: matches driver ref, city, and the ML/LLM layer —
+/// churn band, ML-chosen offer name, LLM agent name and its offer,
+/// plus the Persian UI words «پیشنهاد» and «ایجنت» so the visible
+/// labels are searchable too (all case-insensitive).
 bool staffMatchesQuery(StaffDriver d, String query) {
   final q = query.trim().toLowerCase();
   if (q.isEmpty) return true;
-  return d.driverRef.toLowerCase().contains(q) ||
-      d.city.toLowerCase().contains(q);
+  final hay = [
+    d.driverRef,
+    d.city,
+    d.ml?.offerName,
+    d.ml?.band,
+    d.llm?.agent,
+    d.llm?.offer,
+    if (d.ml != null) 'پیشنهاد',
+    if (d.ml != null) 'هوش مصنوعی',
+    if (d.llm != null) 'ایجنت',
+    if (d.llm != null) 'توکن',
+  ].whereType<String>().join(' ').toLowerCase();
+  return hay.contains(q);
 }
 
 bool _matchesFilters(StaffDriver d, StaffFilters f) {

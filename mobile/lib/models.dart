@@ -263,6 +263,18 @@ class StaffDriver {
   /// dataset snapshot); null when unavailable.
   final int? netEarnings30d;
 
+  /// Management-dataset snapshot id; the key that joins this row to the
+  /// ML/LLM audit trail (GET /api/ml/driver-audit/?driver_id=...).
+  final int? datasetId;
+
+  /// ML churn-model layer (p, band, chosen offer); null when the driver
+  /// is not part of the latest campaign simulation.
+  final MlStaffInfo? ml;
+
+  /// LLM agent layer (agent, chosen offer, token cost); null when no
+  /// agent decision has been recorded for this driver.
+  final LlmStaffInfo? llm;
+
   const StaffDriver({
     required this.driverRef,
     required this.city,
@@ -273,6 +285,9 @@ class StaffDriver {
     this.hasIncentive = false,
     this.hasGrowth = false,
     this.netEarnings30d,
+    this.datasetId,
+    this.ml,
+    this.llm,
   });
 
   factory StaffDriver.fromJson(Map<String, dynamic> json) => StaffDriver(
@@ -285,6 +300,104 @@ class StaffDriver {
         hasIncentive: json['has_incentive'] as bool? ?? false,
         hasGrowth: json['has_growth'] as bool? ?? false,
         netEarnings30d: (json['net_earnings_30d'] as num?)?.toInt(),
+        datasetId: (json['dataset_id'] as num?)?.toInt(),
+        ml: json['ml'] == null
+            ? null
+            : MlStaffInfo.fromJson(json['ml'] as Map<String, dynamic>),
+        llm: json['llm'] == null
+            ? null
+            : LlmStaffInfo.fromJson(json['llm'] as Map<String, dynamic>),
+      );
+}
+
+/// ML churn-model layer for one staff-directory row (from the ML engine's
+/// latest campaign simulation, joined by the dataset snapshot id).
+class MlStaffInfo {
+  final double p;
+  final String band;
+  final String offerId;
+  final String offerName;
+  final int cost;
+  final int value;
+  final String pickedBy;
+
+  const MlStaffInfo({
+    required this.p,
+    required this.band,
+    required this.offerId,
+    required this.offerName,
+    required this.cost,
+    required this.value,
+    required this.pickedBy,
+  });
+
+  factory MlStaffInfo.fromJson(Map<String, dynamic> json) => MlStaffInfo(
+        p: (json['p'] as num?)?.toDouble() ?? 0,
+        band: json['band'] as String? ?? '',
+        offerId: json['offer_id'] as String? ?? '',
+        offerName: json['offer_name'] as String? ?? '',
+        cost: (json['cost'] as num?)?.toInt() ?? 0,
+        value: (json['value'] as num?)?.toInt() ?? 0,
+        pickedBy: json['picked_by'] as String? ?? 'rule',
+      );
+}
+
+/// LLM agent layer for one staff-directory row (the agent's latest
+/// recorded decision for that driver, with its token cost).
+class LlmStaffInfo {
+  final String agent;
+  final String offer;
+  final int cost;
+  final bool guardOk;
+  final bool simulated;
+  final int? totalTokens;
+
+  const LlmStaffInfo({
+    required this.agent,
+    required this.offer,
+    required this.cost,
+    required this.guardOk,
+    required this.simulated,
+    this.totalTokens,
+  });
+
+  factory LlmStaffInfo.fromJson(Map<String, dynamic> json) => LlmStaffInfo(
+        agent: json['agent'] as String? ?? '',
+        offer: json['offer'] as String? ?? '',
+        cost: (json['cost'] as num?)?.toInt() ?? 0,
+        guardOk: json['guard_ok'] as bool? ?? false,
+        simulated: json['simulated'] as bool? ?? false,
+        totalTokens: (json['total_tokens'] as num?)?.toInt(),
+      );
+}
+
+/// The complete ML/LLM action trail for one driver
+/// (GET /api/ml/driver-audit/?driver_id=...): the active model, this
+/// driver's churn score, and every simulation assignment and agent
+/// decision recorded for them, newest first.
+class DriverAudit {
+  final int driverId;
+  final Map<String, dynamic> driver;
+  final Map<String, dynamic>? model;
+  final Map<String, dynamic>? score;
+  final List<Map<String, dynamic>> actions;
+
+  const DriverAudit({
+    required this.driverId,
+    required this.driver,
+    this.model,
+    this.score,
+    required this.actions,
+  });
+
+  factory DriverAudit.fromJson(Map<String, dynamic> json) => DriverAudit(
+        driverId: (json['driver_id'] as num?)?.toInt() ?? 0,
+        driver: json['driver'] as Map<String, dynamic>? ?? const {},
+        model: json['model'] as Map<String, dynamic>?,
+        score: json['score'] as Map<String, dynamic>?,
+        actions: ((json['actions'] as List<dynamic>?) ?? const [])
+            .map((e) => Map<String, dynamic>.from(e as Map<String, dynamic>))
+            .toList(),
       );
 }
 

@@ -84,7 +84,7 @@ class _DriverOsHomeShellState extends State<DriverOsHomeShell> {
   @override
   void initState() {
     super.initState();
-    _index = widget.initialTab.clamp(0, 4);
+    _index = widget.initialTab.clamp(0, 5);
   }
 
   @override
@@ -106,9 +106,10 @@ class _DriverOsHomeShellState extends State<DriverOsHomeShell> {
       EarningsScreen(api: api),
       IncentivesScreen(api: api),
       GrowthScreen(api: api),
+      AiInsightScreen(api: api),
       ProfileScreen(api: api),
     ];
-    const titles = ['خانه', 'درآمد', 'طرح تشویقی', 'رشد', 'پروفایل'];
+    const titles = ['خانه', 'درآمد', 'طرح تشویقی', 'رشد', 'هوش مصنوعی', 'پروفایل'];
     return Scaffold(
       appBar: widget.showChrome
           ? AppBar(
@@ -139,6 +140,7 @@ class _DriverOsHomeShellState extends State<DriverOsHomeShell> {
           NavigationDestination(icon: Icon(Icons.payments_outlined), selectedIcon: Icon(Icons.payments), label: 'درآمد'),
           NavigationDestination(icon: Icon(Icons.card_giftcard_outlined), selectedIcon: Icon(Icons.card_giftcard), label: 'طرح تشویقی'),
           NavigationDestination(icon: Icon(Icons.trending_up_outlined), selectedIcon: Icon(Icons.trending_up), label: 'رشد'),
+          NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), selectedIcon: Icon(Icons.auto_awesome), label: 'هوش مصنوعی'),
           NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'پروفایل'),
         ],
       )
@@ -743,6 +745,668 @@ class _StaffDriverPickerScreenState extends State<StaffDriverPickerScreen> {
   }
 }
 
+// ---------------------------------------------------------------------------
+// AI insight tab: the ML/LLM layer as its own searchable screen.
+//
+// Staff sessions read the enriched staff directory (GET
+// /api/v1/staff/drivers/, which carries the ml/llm layers); driver
+// sessions join GET /api/fleet/snapshots/ with GET
+// /api/ml/fleet-offers/. Every row is searchable by driver id, city,
+// offer name, churn band (English or Persian), the agent name and the
+// Persian UI words «پیشنهاد» / «ایجنت» / «توکن».
+// ---------------------------------------------------------------------------
+
+/// Churn band in Persian for display and search.
+String _aiBandFa(String? band) => switch (band) {
+      'High' => 'ریسک بالا',
+      'Medium' => 'ریسک متوسط',
+      'Low' => 'ریسک کم',
+      _ => '',
+    };
+
+/// One searchable row of the AI tab, unified across staff and driver
+/// data sources.
+class _AiRow {
+  final int? driverId; // dataset id; null → select-by-ref (staff path)
+  final int? datasetId; // set on staff rows, opens the audit page too
+  final String ref;
+  final String city;
+  final String segment;
+  final double? p;
+  final String? band;
+  final String? offerName;
+  final int? offerCost;
+  final String? agent;
+  final int? tokens;
+  final bool simulated;
+
+  const _AiRow({
+    this.driverId,
+    this.datasetId,
+    required this.ref,
+    required this.city,
+    this.segment = '',
+    this.p,
+    this.band,
+    this.offerName,
+    this.offerCost,
+    this.agent,
+    this.tokens,
+    this.simulated = false,
+  });
+
+  bool matches(String query, String filter,
+      {String? cityF, String? offerF, String? agentF}) {
+    if (cityF != null && cityF.isNotEmpty && city != cityF) return false;
+    if (offerF != null && offerF.isNotEmpty && offerName != offerF) {
+      return false;
+    }
+    if (agentF != null && agentF.isNotEmpty && agent != agentF) return false;
+    final q = query.trim().toLowerCase();
+    final hay = [
+      ref,
+      city,
+      segment,
+      offerName ?? '',
+      band ?? '',
+      _aiBandFa(band),
+      agent ?? '',
+      if (offerName != null) 'پیشنهاد',
+      if (offerName != null) 'هوش مصنوعی',
+      if (agent != null) 'ایجنت',
+      if (tokens != null) 'توکن',
+    ].whereType<String>().join(' ').toLowerCase();
+    if (q.isNotEmpty && !hay.contains(q)) return false;
+    return switch (filter) {
+      'ml' => offerName != null,
+      'llm' => agent != null,
+      'high' => band == 'High',
+      _ => true,
+    };
+  }
+}
+
+/// The «هوش مصنوعی» tab: searchable ML/LLM offer data for the fleet.
+class AiInsightScreen extends StatefulWidget {
+  final ApiClient api;
+  const AiInsightScreen({super.key, required this.api});
+
+  @override
+  State<AiInsightScreen> createState() => _AiInsightScreenState();
+}
+
+class _AiInsightScreenState extends State<AiInsightScreen> {
+  String _query = '';
+  String _filter = 'all';
+  String _cityF = '';
+  String _offerF = '';
+  String _agentF = '';
+  List<String> _cities = const [];
+  List<String> _offerNames = const [];
+  List<String> _agents = const [];
+  Future<List<_AiRow>>? _future;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _future ??= _load().then((rows) {
+      if (mounted) {
+        setState(() {
+          _cities = {for (final r in rows) if (r.city.isNotEmpty) r.city}.toList()..sort();
+          _offerNames = {for (final r in rows) if (r.offerName != null) r.offerName!}.toList()..sort();
+          _agents = {for (final r in rows) if (r.agent != null) r.agent!}.toList()..sort();
+        });
+      }
+      return rows;
+    });
+  }
+
+  Future<List<_AiRow>> _load() {
+    final auth = DriverOsScope.authOf(context);
+    if (auth.isStaff) {
+      // Staff: the directory already carries the ml/llm layers.
+      return widget.api.fetchStaffDrivers().then((rows) {
+        return [
+          for (final d in rows)
+            if (d.ml != null || d.llm != null)
+              _AiRow(
+                datasetId: d.datasetId,
+                ref: d.driverRef,
+                city: d.city,
+                p: d.ml?.p,
+                band: d.ml?.band,
+                offerName: d.ml?.offerName,
+                offerCost: d.ml?.cost,
+                agent: d.llm?.agent,
+                tokens: d.llm?.totalTokens,
+                simulated: d.llm?.simulated ?? false,
+              ),
+        ];
+      });
+    }
+    // Driver sessions: join the fleet catalog with the ML offers.
+    return Future.wait<dynamic>([
+      widget.api.fetchFleetSnapshots(),
+      widget.api.fetchMlFleetOffers(),
+    ]).then((results) {
+      final snapshots = results[0] as List<FleetSnapshotSummary>;
+      final offers = results[1] as List<MlFleetOffer>;
+      final byDriver = {for (final o in offers) o.driverId: o};
+      return [
+        for (final s in snapshots)
+          if (byDriver[s.driverId] case final o?)
+            _AiRow(
+              driverId: s.driverId,
+              ref: '${s.driverId}',
+              city: s.city,
+              segment: s.segment,
+              p: o.p,
+              band: o.p >= 0.6
+                  ? 'High'
+                  : o.p >= 0.35
+                      ? 'Medium'
+                      : 'Low',
+              offerName: o.offerName,
+              offerCost: o.cost,
+            ),
+      ];
+    });
+  }
+
+  int? _auditIdFor(_AiRow row) => row.driverId ?? row.datasetId;
+
+  void _openRow(BuildContext context, _AiRow row) {
+    final id = _auditIdFor(row);
+    if (id != null) {
+      // Full breakdown on its own page: every ML/LLM action recorded
+      // for this driver (simulations + agent decisions + scores).
+      Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => AiDriverDetailScreen(
+          api: widget.api,
+          driverId: id,
+          ref: row.ref,
+          city: row.city,
+        ),
+      ));
+      return;
+    }
+    // No dataset id (demo-seeded rows): staff selects for inspection.
+    DriverOsScope.authOf(context).setInspectedDriver(row.ref);
+    if (context.mounted) context.go(Routes.home);
+  }
+
+  void _openAudit(BuildContext context, _AiRow row) {
+    final id = _auditIdFor(row);
+    if (id == null) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => AiDriverDetailScreen(
+        api: widget.api,
+        driverId: id,
+        ref: row.ref,
+        city: row.city,
+      ),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  onChanged: (v) => setState(() => _query = v.trim()),
+                  decoration: const InputDecoration(
+                    labelText: 'جستجو: کد راننده، پیشنهاد، ایجنت، ریسک…',
+                    prefixIcon: Icon(Icons.search),
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filledTonal(
+                tooltip: 'بارگذاری دوباره',
+                onPressed: () => setState(() => _future = _load()),
+                icon: const Icon(Icons.refresh),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: 44,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            reverse: true,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(children: [
+              for (final (key, label) in [
+                ('all', 'همه'),
+                ('ml', 'دارای پیشنهاد ML'),
+                ('llm', 'ایجنت LLM'),
+                ('high', 'ریسک بالا'),
+              ])
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: FilterChip(
+                    selected: _filter == key,
+                    label: Text(label),
+                    onSelected: (_) => setState(() => _filter = key),
+                  ),
+                ),
+              _aiDropdown('شهر', _cities, _cityF,
+                  (v) => setState(() => _cityF = v ?? '')),
+              _aiDropdown('پیشنهاد', _offerNames, _offerF,
+                  (v) => setState(() => _offerF = v ?? '')),
+              _aiDropdown('ایجنت', _agents, _agentF,
+                  (v) => setState(() => _agentF = v ?? '')),
+              if (_cityF.isNotEmpty || _offerF.isNotEmpty || _agentF.isNotEmpty)
+                ActionChip(
+                  avatar: const Icon(Icons.close, size: 16),
+                  label: const Text('حذف فیلترها'),
+                  onPressed: () => setState(() {
+                    _cityF = '';
+                    _offerF = '';
+                    _agentF = '';
+                  }),
+                ),
+            ]),
+          ),
+        ),
+        Expanded(
+          child: FutureBuilder<List<_AiRow>>(
+            future: _future,
+            builder: (context, snapshot) {
+              final state = snapshot.connectionState != ConnectionState.done
+                  ? LoadState.loading
+                  : snapshot.hasError
+                      ? LoadState.error
+                      : LoadState.ready;
+              final allRows = snapshot.data ?? const <_AiRow>[];
+              final rows = allRows
+                  .where((r) => r.matches(
+                        _query,
+                        _filter,
+                        cityF: _cityF,
+                        offerF: _offerF,
+                        agentF: _agentF,
+                      ))
+                  .toList();
+              return StateView(
+                state: state,
+                emptyLabel:
+                    'داده‌ای پیدا نشد — ابتدا از داشبورد یک شبیه‌سازی اجرا کنید.',
+                errorLabel: messageForError(snapshot.error ??
+                    const ApiException(ApiErrorKind.unknown, '')),
+                onRetry: () => setState(() => _future = _load()),
+                content: rows.isEmpty
+                    ? Center(
+                        child: Text('نتیجه‌ای پیدا نشد.',
+                            style: theme.textTheme.bodyMedium))
+                    : Column(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(
+                                '${faNum(rows.length)} راننده با داده هوش مصنوعی',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant),
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: ListView.separated(
+                              padding: const EdgeInsets.all(16),
+                              itemCount: rows.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 8),
+                              itemBuilder: (context, index) {
+                                final row = rows[index];
+                                final bandFa = _aiBandFa(row.band);
+                                return Card(
+                                  child: ListTile(
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(16)),
+                                    onTap: () => _openRow(context, row),
+                                    onLongPress: () => _openAudit(
+                                        context, row),
+                                    title: Text(
+                                        'راننده ${row.ref}${row.city.isNotEmpty ? ' · ${row.city}' : ''}'),
+                                    subtitle: Text(
+                                      '${row.offerName != null ? 'پیشنهاد ML: ${row.offerName} · ${faNum((row.p! * 100).round())}٪ · ${faNum(row.offerCost ?? 0)} ت' : 'بدون پیشنهاد در آخرین شبیه‌سازی'}'
+                                      '${bandFa.isNotEmpty ? ' · $bandFa' : ''}'
+                                      '${row.agent != null ? ' · ایجنت: ${row.agent}${row.tokens != null ? ' · ${faNum(row.tokens!)} توکن' : ''}${row.simulated ? ' (شبیه‌سازی‌شده)' : ''}' : ''}',
+                                    ),
+                                    trailing: row.offerName != null
+                                        ? Chip(
+                                            label: const Text('پیشنهاد ML',
+                                                style: TextStyle(
+                                                    fontSize: 11,
+                                                    fontWeight:
+                                                        FontWeight.w700)),
+                                            backgroundColor: SnappColors
+                                                .green
+                                                .withAlpha(26),
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                          )
+                                        : null,
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Compact dropdown used by the AI tab's database-driven filters.
+Widget _aiDropdown(String label, List<String> options, String value,
+    ValueChanged<String?> onChanged) {
+  return Container(
+    margin: const EdgeInsetsDirectional.only(end: 8),
+    padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
+    decoration: BoxDecoration(
+      border: Border.all(
+          color: value.isNotEmpty ? SnappColors.green : Colors.grey.shade400),
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: DropdownButtonHideUnderline(
+      child: DropdownButton<String>(
+        value: value,
+        isDense: true,
+        hint: Text(label, style: const TextStyle(fontSize: 12)),
+        items: [
+          const DropdownMenuItem(
+              value: '',
+              child: Text('همه', style: TextStyle(fontSize: 12))),
+          for (final o in options)
+            DropdownMenuItem(
+              value: o,
+              child: Text(o, style: const TextStyle(fontSize: 12))),
+        ],
+        onChanged: onChanged,
+      ),
+    ),
+  );
+}
+
+/// Full breakdown page for one driver: every ML/LLM action recorded —
+/// the model score, each campaign simulation that targeted them, and
+/// each agent decision with its reasoning, guard verdict and tokens.
+class AiDriverDetailScreen extends StatefulWidget {
+  final ApiClient api;
+  final int driverId;
+  final String ref;
+  final String city;
+
+  const AiDriverDetailScreen({
+    super.key,
+    required this.api,
+    required this.driverId,
+    required this.ref,
+    this.city = '',
+  });
+
+  @override
+  State<AiDriverDetailScreen> createState() => _AiDriverDetailScreenState();
+}
+
+class _AiDriverDetailScreenState extends State<AiDriverDetailScreen> {
+  Future<DriverAudit>? _audit;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _audit ??= widget.api.fetchDriverAudit(widget.driverId);
+  }
+
+  String _stamp(dynamic at) {
+    final dt = DateTime.tryParse('$at')?.toLocal();
+    if (dt == null) return '—';
+    return '${faNum(dt.month)}/${faNum(dt.day)} · '
+        '${faNum(dt.hour)}:${faNum(dt.minute)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text('جزئیات کامل · راننده ${widget.ref}')),
+      body: FutureBuilder<DriverAudit>(
+        future: _audit,
+        builder: (context, snapshot) {
+          final state = snapshot.connectionState != ConnectionState.done
+              ? LoadState.loading
+              : snapshot.hasError
+                  ? LoadState.error
+                  : LoadState.ready;
+          final audit = snapshot.data;
+          return StateView(
+            state: state,
+            errorLabel: messageForError(snapshot.error ??
+                const ApiException(ApiErrorKind.unknown, '')),
+            onRetry: () =>
+                setState(() => _audit =
+                    widget.api.fetchDriverAudit(widget.driverId)),
+            content: audit == null ? null : _breakdown(context, theme, audit),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _breakdown(BuildContext context, ThemeData theme, DriverAudit a) {
+    final p = (a.score?['p'] as num?)?.toDouble();
+    final band = a.score?['band'] as String?;
+    final factors = (a.score?['factors'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('راننده ${widget.ref}',
+                    style: theme.textTheme.titleLarge),
+                const SizedBox(height: 4),
+                Text(
+                  '${a.driver['city'] ?? widget.city} · ${_aiBandFa(band)}'
+                  '${p != null ? ' · احتمال ریزش ${faNum((p * 100).round())}٪' : ''}',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const Divider(height: 20),
+                Text(
+                  'مدل: ${a.model?['name'] ?? '—'} نسخه ${faNum((a.model?['version'] as num?)?.toInt() ?? 0)}'
+                  '${a.model?['auc'] != null ? ' · AUC ${a.model!['auc']}' : ''}'
+                  '${a.model?['threshold'] != null ? ' · آستانه ${a.model!['threshold']}' : ''}',
+                  style: theme.textTheme.bodySmall,
+                ),
+                if (a.driver['rides_last_30'] != null)
+                  Text(
+                    'سفر ۳۰ روز: ${faNum(a.driver['rides_last_30'])} · '
+                    'روز بی‌سفر: ${faNum(a.driver['days_idle'])} · '
+                    'درآمد: ${_faToman((a.driver['net_30d'] as num?)?.toInt() ?? 0)}',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                if (factors.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text('مهم‌ترین عوامل مدل:',
+                      style: theme.textTheme.labelLarge),
+                  for (final f in factors.take(3))
+                    Text(
+                      '• ${f['name']} → ${((f['weight'] as num?)?.toDouble() ?? 0).toStringAsFixed(2)}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text('تمام اقدامات (${faNum(a.actions.length)})',
+            style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        for (final action in a.actions) _actionCard(theme, action),
+      ],
+    );
+  }
+
+  Widget _actionCard(ThemeData theme, Map<String, dynamic> a) {
+    final isAgent = a['type'] == 'agent';
+    final cost = (a['cost'] as num?)?.toInt() ?? 0;
+    final value = (a['value'] as num?)?.toInt() ?? 0;
+    final roi = (value / (cost == 0 ? 1 : cost)).toStringAsFixed(1);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: isAgent
+                        ? SnappColors.green.withAlpha(30)
+                        : Colors.indigo.withAlpha(30),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    isAgent ? 'ایجنت LLM' : 'شبیه‌سازی کمپین',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: isAgent ? SnappColors.green : Colors.indigo,
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                Text(_stamp(a['at']),
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text('پیشنهاد: ${a['offer_name']}',
+                style: theme.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 14,
+              runSpacing: 6,
+              children: [
+                _fact('هزینه', '${faNum(cost)} ت'),
+                _fact('ارزش', '${faNum(value)} ت'),
+                _fact('بازگشت', '${faNum(num.tryParse(roi) ?? 0)}×'),
+                _fact('انتخاب توسط',
+                    '${a['picked_by']}'.replaceAll('llm:', 'ایجنت ')),
+                if (a['p'] != null)
+                  _fact('ریزش',
+                      '${faNum(((a['p'] as num).toDouble() * 100).round())}٪'),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(
+                  a['guard_ok'] == true
+                      ? Icons.check_circle
+                      : Icons.cancel,
+                  size: 15,
+                  color: a['guard_ok'] == true
+                      ? SnappColors.green
+                      : Colors.red,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  a['guard_ok'] == true ? 'گارد نگه‌داشت' : 'گارد رد کرد',
+                  style: theme.textTheme.bodySmall,
+                ),
+                if (a['status'] != null)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 10),
+                    child: Text('وضعیت: ${a['status']}',
+                        style: theme.textTheme.bodySmall),
+                  ),
+              ],
+            ),
+            if (isAgent) ...[
+              const Divider(height: 18),
+              Text('ایجنت: ${a['agent']}'
+                  '${'$a[\'model\']'.isNotEmpty && a['model'] != null ? ' (${a['model']})' : ''}',
+                  style: theme.textTheme.bodySmall),
+              if ('$a[\'reasoning\']'.isNotEmpty &&
+                  (a['reasoning'] as String?)?.isNotEmpty == true)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text('دلیل: ${a['reasoning']}',
+                      style: theme.textTheme.bodySmall),
+                ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 14,
+                runSpacing: 4,
+                children: [
+                  if (a['confidence'] != null)
+                    _fact('اطمینان',
+                        '${faNum(((a['confidence'] as num).toDouble() * 100).round())}٪'),
+                  if (a['total_tokens'] != null)
+                    _fact('توکن',
+                        '${faNum((a['prompt_tokens'] as num?)?.toInt() ?? 0)} + ${faNum((a['completion_tokens'] as num?)?.toInt() ?? 0)} = ${faNum((a['total_tokens'] as num?)?.toInt() ?? 0)}'),
+                  if (a['latency_ms'] != null)
+                    _fact('زمان',
+                        '${faNum(num.tryParse((((a['latency_ms'] as num?)?.toInt() ?? 0) / 1000).toStringAsFixed(1)) ?? 0)} ثانیه'),
+                  if (a['simulated'] == true) _fact('حالت', 'شبیه‌سازی‌شده'),
+                ],
+              ),
+            ],
+            if (!isAgent && a['label'] != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text('کارزار: ${a['label']}',
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _fact(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label,
+            style: const TextStyle(fontSize: 10, color: Colors.grey)),
+        Text(value,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+      ],
+    );
+  }
+}
+
 class _DriverList extends StatelessWidget {
   final List<StaffDriver> drivers;
   final ValueChanged<String> onSelect;
@@ -774,7 +1438,9 @@ class _DriverList extends StatelessWidget {
                 '${driver.city} · '
                 '${_staffAccountFa[driver.accountStatus] ?? driver.accountStatus} · '
                 '${_staffActivityFa[driver.activityStatus] ?? driver.activityStatus}'
-                '${driver.netEarnings30d != null ? ' · درآمد: ${_faToman(driver.netEarnings30d!)}' : ''}',
+                '${driver.netEarnings30d != null ? ' · درآمد: ${_faToman(driver.netEarnings30d!)}' : ''}'
+                '${driver.ml != null ? ' · پیشنهاد ML: ${driver.ml!.offerName} (${faNum((driver.ml!.p * 100).round())}٪)' : ''}'
+                '${driver.llm != null ? ' · ایجنت: ${driver.llm!.agent}${driver.llm!.totalTokens != null ? ' · ${faNum(driver.llm!.totalTokens!)} توکن' : ''}' : ''}',
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => onSelect(driver.driverRef),

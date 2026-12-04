@@ -19,6 +19,8 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from mlengine.models import AgentDecision, SimulationRun
+
 from driveros.models import (
     AIRecommendation,
     ChurnSignal,
@@ -153,10 +155,31 @@ class StaffDriversView(APIView):
                 net=KeyTextTransform('net', 'data'),
             ).values_list('driver_id', 'net')
         )
+        # --- ML engine layer: churn-model offers + LLM agent decisions ---
+        # Joined by the driver's management-dataset snapshot id, so the
+        # mobile picker can search and display the same ML data the
+        # dashboard simulator and agent panel work with.
+        sim = SimulationRun.objects.exclude(status='rolled_back') \
+            .order_by('-created_at').first()
+        ml_by_dataset = {}
+        if sim:
+            for assignment in (sim.results or {}).get('assignments', []):
+                ml_by_dataset[assignment['driver_id']] = assignment
+        llm_by_dataset = {}
+        recent_decisions = AgentDecision.objects.order_by('-created_at')[:500]
+        for decision in recent_decisions:
+            llm_by_dataset.setdefault(decision.driver_id, decision)
         results = []
         for driver in drivers:
             dataset_id = (driver.source_ids or {}).get('management_dataset')
             net = snapshot_nets.get(dataset_id) if dataset_id is not None else None
+            ml_assignment = (
+                ml_by_dataset.get(dataset_id) if dataset_id is not None else None
+            )
+            ml_p = ml_assignment['p'] if ml_assignment else None
+            decision = (
+                llm_by_dataset.get(dataset_id) if dataset_id is not None else None
+            )
             results.append({
                 'driver_ref': driver.driver_ref,
                 'city': driver.city,
@@ -167,11 +190,34 @@ class StaffDriversView(APIView):
                 # from (the imported management dataset or demo seed).
                 'has_login': driver.user_id is not None,
                 'source': 'dataset' if dataset_id is not None else 'demo',
+                # Dataset snapshot id so mobile clients can open the
+                # per-driver ML/LLM audit trail (GET /api/ml/driver-audit/).
+                'dataset_id': dataset_id,
                 # "Has an incentive plan" / "has a growth plan" flags,
                 # plus the driver's net earnings (30d, Toman).
                 'has_incentive': driver.pk in offer_driver_ids,
                 'has_growth': driver.pk in growth_driver_ids,
                 'net_earnings_30d': int(net) if net is not None else None,
+                # ML churn model + LLM agent layer (null when the driver
+                # is not in the latest campaign simulation).
+                'ml': {
+                    'p': ml_p,
+                    'band': ('High' if ml_p >= 0.6
+                             else 'Medium' if ml_p >= 0.35 else 'Low'),
+                    'offer_id': ml_assignment['offer_id'],
+                    'offer_name': ml_assignment['offer_name'],
+                    'cost': ml_assignment['cost'],
+                    'value': ml_assignment['value'],
+                    'picked_by': ml_assignment.get('picked_by', 'rule'),
+                } if ml_assignment else None,
+                'llm': {
+                    'agent': decision.llm_label or decision.llm_id,
+                    'offer': decision.offer_name,
+                    'cost': decision.cost,
+                    'guard_ok': decision.guard_ok,
+                    'simulated': decision.simulated,
+                    'total_tokens': decision.total_tokens,
+                } if decision else None,
             })
         return Response({'count': len(results), 'results': results})
 

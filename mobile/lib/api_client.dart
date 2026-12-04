@@ -359,5 +359,18 @@ class ApiClient {
         .toList();
   }
 
+  /// The complete ML/LLM action trail for one driver
+  /// (GET /api/ml/driver-audit/?driver_id=...).
+  Future<DriverAudit> fetchDriverAudit(int driverId) async {
+    final response = await _http.get(
+      Uri.parse('$fleetBaseUrl/api/ml/driver-audit/?driver_id=$driverId'),
+      headers: await _headers(),
+    );
+    _throwForStatus(response);
+    return DriverAudit.fromJson(
+      jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
+    );
+  }
+
   void close() => _http.close();
 }

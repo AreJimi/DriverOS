@@ -255,6 +255,105 @@ class SimulationListView(ListAPIView):
         })
 
 
+class DriverAuditView(APIView):
+    """GET /api/ml/driver-audit/?driver_id=<dataset id> — the full trail.
+
+    Every ML/LLM action recorded for one driver: the active model and
+    this driver's score, every campaign simulation that targeted them
+    (with policy and picked_by), and every LLM agent decision (with
+    reasoning, guard verdict and token cost). This is what the mobile
+    detail page renders as a complete breakdown.
+    """
+
+    permission_classes = [PublicInDebugOrStaff]
+
+    def get(self, request, *args, **kwargs):
+        try:
+            driver_id = int(request.query_params.get('driver_id') or '')
+        except ValueError:
+            return Response(
+                {'detail': 'driver_id (dataset id) is required.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        snapshot = DriverSnapshot.objects.filter(driver_id=driver_id).first()
+        model = (
+            ModelVersion.objects.filter(status='active').first()
+            or ModelVersion.objects.order_by('-version').first()
+        )
+        score = next(
+            (p for p in (model.predictions or [])
+             if p.get('driver_id') == driver_id),
+            None,
+        ) if model else None
+        actions = []
+        for sim in SimulationRun.objects.order_by('-created_at')[:30]:
+            assignment = next(
+                (a for a in (sim.results or {}).get('assignments', [])
+                 if a['driver_id'] == driver_id),
+                None,
+            )
+            if not assignment:
+                continue
+            actions.append({
+                'type': 'simulation',
+                'at': sim.created_at,
+                'sim_id': sim.pk,
+                'status': sim.status,
+                'label': sim.label,
+                'policy': sim.policy,
+                'p': assignment['p'],
+                'offer_id': assignment['offer_id'],
+                'offer_name': assignment['offer_name'],
+                'cost': assignment['cost'],
+                'value': assignment['value'],
+                'picked_by': assignment.get('picked_by', 'rule'),
+                'guard_ok': assignment.get('guard_ok'),
+            })
+        for decision in AgentDecision.objects.filter(driver_id=driver_id) \
+                .order_by('-created_at'):
+            actions.append({
+                'type': 'agent',
+                'at': decision.created_at,
+                'agent_id': decision.llm_id,
+                'agent': decision.llm_label or decision.llm_id,
+                'model': decision.model,
+                'offer_id': decision.offer_id,
+                'offer_name': decision.offer_name,
+                'cost': decision.cost,
+                'value': decision.value,
+                'picked_by': f'llm:{decision.llm_id}',
+                'guard_ok': decision.guard_ok,
+                'guard_notes': decision.guard_notes,
+                'reasoning': decision.reasoning,
+                'confidence': decision.confidence,
+                'churn_probability': decision.churn_probability,
+                'prompt_tokens': decision.prompt_tokens,
+                'completion_tokens': decision.completion_tokens,
+                'total_tokens': decision.total_tokens,
+                'latency_ms': decision.latency_ms,
+                'simulated': decision.simulated,
+            })
+        actions.sort(key=lambda a: a['at'], reverse=True)
+        return Response({
+            'driver_id': driver_id,
+            'driver': {
+                'city': (snapshot.data or {}).get('city') if snapshot else None,
+                'segment': (snapshot.data or {}).get('seg') if snapshot else None,
+                'rides_last_30': (snapshot.data or {}).get('r30') if snapshot else None,
+                'days_idle': (snapshot.data or {}).get('last') if snapshot else None,
+                'net_30d': (snapshot.data or {}).get('net') if snapshot else None,
+            },
+            'model': {
+                'name': model.name if model else None,
+                'version': model.version if model else None,
+                'auc': (model.metrics or {}).get('auc') if model else None,
+                'threshold': (model.hyperparams or {}).get('operating_threshold') if model else None,
+            } if model else None,
+            'score': score,
+            'actions': actions,
+        })
+
+
 class FleetOffersView(APIView):
     """GET /api/ml/fleet-offers/ — the ML-chosen offer for every driver.
 

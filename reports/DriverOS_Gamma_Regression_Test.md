@@ -57,7 +57,7 @@ language: "fa"
 
 **شکل ۱.** خروجی آزمون گاما: پانل چپ، پراکندگی `Driver_ID` در برابر `Active_Days_Last_30`؛ پانل راست، شمارش جفت‌های هم‌سو (Concordant) و ناهم‌سو (Discordant) که پایه‌ی محاسبه‌ی ضریب گاما هستند.
 <p align="center">
-  <img src="reports/GamaTest.webp" alt="شکل ۱ — آزمون گاما" width="900">
+  <img src="DriverOS/reports/GamaTest.webp" alt="شکل ۱ — آزمون گاما" width="900">
 </p>
 
 *منبع: `GamaTest.png` — خروجی مستقیم آزمون آماری روی مجموعه داده‌ی ۱٬۰۰۰ نمونه‌ای رانندگان.*

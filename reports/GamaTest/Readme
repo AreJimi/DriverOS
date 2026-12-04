@@ -2,11 +2,10 @@
 title: "گزارش تحلیلی آزمون گاما — استقلال آماری Driver_ID و Active_Days_Last_30"
 subtitle: "اعتبارسنجی ساختاری مجموعه داده‌ی ساختگی رانندگان (۱٬۰۰۰ رکورد)"
 document_type: "Data Quality & Statistical Validation Report"
-version: "1.3"
+version: "1.2"
 date: "2026-12-04"
-path: "reports/DriverOS_Gamma_Regression_Test.md"
 dataset: "DriverOS_AI_1000_Synthetic_Driver_Samples.csv"
-figure: "GamaTest.webp"
+figure: "GamaTest.png"
 sample_size: 1000
 statistical_test: "Goodman–Kruskal Gamma"
 gamma_coefficient: -0.0104
@@ -57,10 +56,11 @@ language: "fa"
 ## ۲. شکل مرجع تحلیل
 
 **شکل ۱.** خروجی آزمون گاما: پانل چپ، پراکندگی `Driver_ID` در برابر `Active_Days_Last_30`؛ پانل راست، شمارش جفت‌های هم‌سو (Concordant) و ناهم‌سو (Discordant) که پایه‌ی محاسبه‌ی ضریب گاما هستند.
+<p align="center">
+  <img src="DriverOS/reports/GamaTest.webp" alt="شکل ۱ — آزمون گاما" width="900">
+</p>
 
-![شکل ۱ — آزمون گاما: پراکندگی Driver_ID در برابر Active_Days_Last_30 و شمارش جفت‌های هم‌سو/ناهم‌سو (γ = −0.0104)](GamaTest.webp)
-
-*منبع: `GamaTest.webp` — خروجی مستقیم آزمون آماری روی مجموعه داده‌ی ۱٬۰۰۰ نمونه‌ای رانندگان.*
+*منبع: `GamaTest.png` — خروجی مستقیم آزمون آماری روی مجموعه داده‌ی ۱٬۰۰۰ نمونه‌ای رانندگان.*
 
 ### ۲.۱. راهنمای خواندن شکل
 
@@ -313,9 +313,11 @@ $$
 
 ## پیوست ج: فهرست شکل‌ها
 
-| شماره | فایل | مسیر نسبی از محل این فایل | توضیح |
-|---|---|---|---|
-| شکل ۱ | `GamaTest.webp` | `./GamaTest.webp` | آزمون گاما — پانل چپ: پراکندگی `Driver_ID` در برابر `Active_Days_Last_30`؛ پانل راست: شمارش جفت‌های هم‌سو و ناهم‌سو |
+| شماره | فایل | توضیح |
+|---|---|---|
+| شکل ۱ | `GamaTest.png` | آزمون گاما — پانل چپ: پراکندگی `Driver_ID` در برابر `Active_Days_Last_30`؛ پانل راست: شمارش جفت‌های هم‌سو و ناهم‌سو |
+
+> **نکته‌ی فنی برای نمایش فایل:** تصویر با شناسه‌ی فایل پیوست ارجاع داده شده است. اگر آن را در یک پروژه‌ی مستقل (مثل GitHub یا Obsidian) باز می‌کنید، فایل `GamaTest.png` را کنار همین فایل `.md` قرار دهید و مسیر را به `![شکل ۱](./GamaTest.png)` تغییر دهید.
 
 ---
 

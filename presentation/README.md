@@ -23,6 +23,8 @@ Works fully offline: fonts and libraries (three.js, GSAP) are inside `assets/`.
 |---|---|
 | `index.html` | Home page with links to everything below. |
 | `dashboard.html` | The operations console (English). Reads the drivers from `data.js`. Approve/decline decisions are saved in your browser. |
+| `dashboard-live.html` | The same console, but driver data is fetched live from the backend API (`/api/fleet/snapshots/`), which imports the xlsx. Start the backend first: `cd ../backend && python manage.py runserver`. |
+
 | `pitch/en.html` | Pitch deck, English. Scroll-driven, 3D particles, sound toggle. Best on a laptop or projector. |
 | `pitch/fa.html` | Pitch deck, Persian (right-to-left). |
 | `pitch/v1.html` | First version of the English pitch, kept for reference. |

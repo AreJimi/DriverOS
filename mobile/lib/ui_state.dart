@@ -24,8 +24,8 @@ class StateView extends StatelessWidget {
     super.key,
     required this.state,
     this.loadingLabel = 'Loading…',
-    this.emptyLabel = 'Nothing here yet.',
-    this.errorLabel = 'Could not load this right now.',
+    this.emptyLabel = 'فعلاً چیزی برای نمایش نیست.',
+    this.errorLabel = 'بارگذاری این بخش ممکن نشد.',
     this.onRetry,
     this.content,
   });
@@ -74,7 +74,7 @@ class StateView extends StatelessWidget {
                   const SizedBox(height: 12),
                   FilledButton.tonal(
                     onPressed: onRetry,
-                    child: const Text('Try again'),
+                    child: const Text('تلاش دوباره'),
                   ),
                 ],
               ],
@@ -90,7 +90,7 @@ class StateView extends StatelessWidget {
 /// Banner shown when data may be stale or partially unavailable.
 class StaleDataBanner extends StatelessWidget {
   final String message;
-  const StaleDataBanner({super.key, this.message = 'Some information may be delayed or unavailable.'});
+  const StaleDataBanner({super.key, this.message = 'برخی اطلاعات ممکن است با تأخیر نمایش داده شوند یا در دسترس نباشند.'});
 
   @override
   Widget build(BuildContext context) {

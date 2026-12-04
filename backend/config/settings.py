@@ -39,6 +39,8 @@ INSTALLED_APPS = [
     'rest_framework.authtoken',
     # DriverOS
     'driveros',
+    # Fleet data (management dataset snapshots)
+    'fleetdata',
 ]
 
 MIDDLEWARE = [
@@ -49,6 +51,9 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # Permissive CORS for the read-only fleet snapshot API (used by the
+    # static presentation dashboard opened from file:// or another port).
+    'fleetdata.middleware.FleetDataCorsMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'

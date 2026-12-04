@@ -16,6 +16,7 @@ import 'package:intl/intl.dart';
 import 'api_client.dart';
 import 'app_router.dart';
 import 'app_scope.dart';
+import 'fleet_query.dart';
 import 'models.dart';
 import 'theme.dart';
 import 'ui_state.dart';
@@ -26,28 +27,35 @@ const _faDigitMap = {
 };
 
 /// Latin digits → Persian digits for on-screen numbers.
-String faNum(num value) => value.toString().replaceAllMapped(
+String faNum(num value) => faStr(value.toString());
+
+/// Persian-digit conversion for arbitrary strings (codes, dates, …).
+String faStr(String value) => value.replaceAllMapped(
       RegExp('[0-9]'),
       (m) => _faDigitMap[m.group(0)] ?? m.group(0)!,
     );
 
 /// Formats an integer with thousands separators and Persian digits.
-String faGroup(int value) => faNum(NumberFormat.decimalPattern().format(value));
+String faGroup(int value) => faStr(NumberFormat.decimalPattern().format(value));
 
-/// Formats an IRR amount (string coming from the API) as «X ریال».
-String? faMoney(String? raw, {int? decimalDigits}) {
+/// Formats an amount (string coming from the API) with the right unit:
+/// «X ریال» for IRR (default) and «X تومان» for the management
+/// dataset's Toman-denominated summaries (IRT/TOMAN).
+String? faMoney(String? raw, {String currency = 'IRR'}) {
   if (raw == null) return null;
   final value = double.tryParse(raw);
   if (value == null) return null;
-  final grouped = NumberFormat.decimalPattern()
-      .format(value.round());
-  return '${faNum(grouped)} ریال';
+  final grouped = NumberFormat.decimalPattern().format(value.round());
+  final unit = switch (currency.toUpperCase()) {
+    'IRT' || 'TOMAN' => 'تومان',
+    _ => 'ریال',
+  };
+  return '${faStr(grouped)} $unit';
 }
 
-/// Persian date like «۱۴۰۴/۰۹/۱۲»-style grouping of the Gregorian date
-/// (digit-localized; no Jalali conversion dependency).
-String faDate(DateTime date) =>
-    faNum('${date.year}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}');
+/// Persian-digit calendar date like «۲۰۲۶/۱۲/۰۳».
+String faDate(DateTime date) => faStr(
+    '${date.year}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}');
 
 
 /// App shell with bottom navigation across the five primary screens.
@@ -132,7 +140,8 @@ class _DriverOsHomeShellState extends State<DriverOsHomeShell> {
           NavigationDestination(icon: Icon(Icons.trending_up_outlined), selectedIcon: Icon(Icons.trending_up), label: 'رشد'),
           NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'پروفایل'),
         ],
-      ),
+      )
+          : null,
     );
   }
 }
@@ -311,7 +320,7 @@ class _SuperappHandoffScreenState extends State<SuperappHandoffScreen> {
     if (widget.handoffToken.isEmpty) {
       setState(() {
         _working = false;
-        _error = 'No handoff token was provided by the superapp.';
+        _error = 'توکن انتقال از سوپراپ ارسال نشده است.';
       });
       return;
     }
@@ -322,7 +331,7 @@ class _SuperappHandoffScreenState extends State<SuperappHandoffScreen> {
         _working = false;
         if (!ok) {
           _error =
-              'This link is no longer valid. Please start again from the superapp.';
+              'این پیوند دیگر معتبر نیست. لطفاً از سوپراپ دوباره شروع کنید.';
         }
       });
     }
@@ -340,7 +349,7 @@ class _SuperappHandoffScreenState extends State<SuperappHandoffScreen> {
                   children: [
                     CircularProgressIndicator(),
                     SizedBox(height: 12),
-                    Text('Signing you in from the superapp…'),
+                    Text('در حال ورود از طریق سوپراپ…'),
                   ],
                 )
               : Column(
@@ -350,7 +359,7 @@ class _SuperappHandoffScreenState extends State<SuperappHandoffScreen> {
                         size: 40, color: Theme.of(context).colorScheme.error),
                     const SizedBox(height: 12),
                     Text(
-                      _error ?? 'Something went wrong. Please try again.',
+                      _error ?? 'مشکلی پیش آمد. لطفاً دوباره تلاش کنید.',
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -400,7 +409,7 @@ class _StaffDriverPickerScreenState extends State<StaffDriverPickerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Select a driver to inspect')),
+      appBar: AppBar(title: const Text('انتخاب راننده برای بازرسی')),
       body: Column(
         children: [
           Padding(
@@ -408,7 +417,7 @@ class _StaffDriverPickerScreenState extends State<StaffDriverPickerScreen> {
             child: TextField(
               onChanged: (v) => setState(() => _query = v.trim()),
               decoration: const InputDecoration(
-                labelText: 'Search by reference or city',
+                labelText: 'جستجو بر اساس کد راننده یا شهر',
                 prefixIcon: Icon(Icons.search),
                 border: OutlineInputBorder(),
               ),
@@ -427,7 +436,7 @@ class _StaffDriverPickerScreenState extends State<StaffDriverPickerScreen> {
                             : LoadState.ready;
                 return StateView(
                   state: state,
-                  emptyLabel: 'No drivers found.',
+                  emptyLabel: 'راننده‌ای پیدا نشد.',
                   errorLabel: messageForError(snapshot.error ??
                       const ApiException(ApiErrorKind.unknown, '')),
                   onRetry: _reload,
@@ -472,7 +481,7 @@ class _DriverList extends StatelessWidget {
     if (filtered.isEmpty) {
       return Center(
         child: Text(
-          'No driver matches "$query".',
+          'راننده‌ای مطابق «$query» پیدا نشد.',
           style: Theme.of(context).textTheme.bodyMedium,
         ),
       );
@@ -642,6 +651,25 @@ class _HomeBody extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
+        Card(
+          child: ListTile(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            leading: CircleAvatar(
+              radius: 17,
+              backgroundColor: SnappColors.greenSoft,
+              child: const Icon(Icons.insights,
+                  size: 18, color: SnappColors.green),
+            ),
+            title: const Text('تحلیل ناوگان'),
+            subtitle: const Text(
+                'وضعیت ریسک و رکود رانندگان از داده‌های مدیریت'),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: () => context.push(Routes.fleet),
+          ),
+        ),
+        const SizedBox(height: 16),
         Text('اقدامات امروز', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
         if (dailyActions.isEmpty)
@@ -727,49 +755,67 @@ class _EarningsBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final currency =
-        NumberFormat.simpleCurrency(name: summary.currency, decimalDigits: 0);
-
-    String? fmt(String? v) => v == null ? null : currency.format(double.parse(v));
 
     final rows = <(String, String?, bool)>[
-      ('Gross fares', fmt(summary.grossFares), false),
-      ('Commissions', fmt(summary.commissions), false),
-      ('Other deductions', fmt(summary.otherDeductions), false),
-      ('Bonuses', fmt(summary.bonuses), false),
-      ('Fuel cost (estimated)', fmt(summary.fuelCost), true),
-      ('Maintenance (estimated)', fmt(summary.maintenanceCost), true),
+      ('کرایه‌ها (ناخالص)', faMoney(summary.grossFares, currency: summary.currency), false),
+      ('کمیسیون اسنپ', faMoney(summary.commissions, currency: summary.currency), false),
+      ('کسورات متفرقه', faMoney(summary.otherDeductions, currency: summary.currency), false),
+      ('پاداش‌ها', faMoney(summary.bonuses, currency: summary.currency), false),
+      ('هزینه سوخت (تخمینی)', faMoney(summary.fuelCost, currency: summary.currency), true),
+      ('تعمیر و نگهداری (تخمینی)', faMoney(summary.maintenanceCost, currency: summary.currency), true),
     ];
+
+    String? netText() {
+      final net = summary.estimatedDriverNet;
+      if (net == null) return null;
+      if (double.parse(net) < 0) {
+        // Never show a fabricated negative "net" as if it were real.
+        return null;
+      }
+      return faMoney(net, currency: summary.currency);
+    }
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         if (summary.hasMissingComponents) ...[
           const StaleDataBanner(
-              message: 'Some earnings components were not reported for this period.'),
+              message: 'برخی اجزای درآمد برای این دوره گزارش نشده است.'),
           const SizedBox(height: 12),
         ],
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Estimated net earnings', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 4),
-                Text(
-                  summary.estimatedDriverNet != null
-                      ? currency.format(double.parse(summary.estimatedDriverNet!))
-                      : 'Not available',
-                  style: theme.textTheme.headlineMedium,
-                ),
-                Text(
-                  '${summary.isEstimated ? 'Estimated' : 'Actual'} · '
-                  '${DateFormat.yMd().format(summary.periodStart)} – ${DateFormat.yMd().format(summary.periodEnd)} · ${summary.currency}',
-                  style: theme.textTheme.bodySmall,
-                ),
-              ],
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: [SnappColors.green, SnappColors.greenDeep],
             ),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'درآمد خالص تقریبی',
+                style: TextStyle(color: Colors.white70, fontSize: 13),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                netText() ?? 'در دسترس نیست',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 30,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${summary.isEstimated ? 'تخمینی' : 'قطعی'} · '
+                '${faDate(summary.periodStart)} تا ${faDate(summary.periodEnd)}',
+                style: const TextStyle(color: Colors.white70, fontSize: 11),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 12),
@@ -780,13 +826,16 @@ class _EarningsBody extends StatelessWidget {
                 ListTile(
                   title: Text(label),
                   trailing: Text(
-                    value ?? 'Not reported',
+                    value ?? 'گزارش نشده',
                     style: theme.textTheme.bodyLarge?.copyWith(
-                      color: value == null ? theme.colorScheme.onSurfaceVariant : null,
+                      fontWeight: FontWeight.w700,
+                      color: value == null
+                          ? theme.colorScheme.onSurfaceVariant
+                          : SnappColors.ink,
                     ),
                   ),
                   subtitle: isEstimate && value != null
-                      ? const Text('Estimated, not a verified expense')
+                      ? const Text('تخمینی است، هزینه تأییدشده نیست')
                       : null,
                 ),
             ],
@@ -832,7 +881,7 @@ class _IncentivesScreenState extends State<IncentivesScreen> {
                     : LoadState.ready;
         return StateView(
           state: state,
-          emptyLabel: 'No offers right now. New offers will appear here.',
+          emptyLabel: 'در حال حاضر طرح تشویقی فعالی ندارید. طرح‌های جدید اینجا نمایش داده می‌شوند.',
           errorLabel: messageForError(
               snapshot.error ?? const ApiException(ApiErrorKind.unknown, '')),
           onRetry: () => setState(() => _future = widget.api.fetchOffers()),
@@ -910,11 +959,28 @@ class _OffersBodyState extends State<_OffersBody> {
                   const SizedBox(height: 6),
                   Text(offer.incentive.description),
                   const SizedBox(height: 8),
-                  Text(
-                    'Target: ${offer.incentive.targetValue} ${offer.incentive.targetMetric.replaceAll('_', ' ')} '
-                    'within ${offer.incentive.measurementWindowDays} days · '
-                    'Deadline: ${DateFormat.yMd().format(offer.incentive.deadlineAt)}',
-                    style: theme.textTheme.bodySmall,
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: SnappColors.greenSoft,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.flag_outlined,
+                            size: 16, color: SnappColors.green),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'هدف: ${faNum(double.parse(offer.incentive.targetValue).round())} '
+                            '${_metricLabel(offer.incentive.targetMetric)} '
+                            'طی ${faNum(offer.incentive.measurementWindowDays)} روز · '
+                            'مهلت: ${faDate(offer.incentive.deadlineAt)}',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -930,25 +996,38 @@ class _OffersBodyState extends State<_OffersBody> {
     );
   }
 
+  String _metricLabel(String metric) {
+    switch (metric) {
+      case 'completed_trips':
+        return 'سفر تکمیل‌شده';
+      case 'online_minutes':
+        return 'دقیقه روشن‌بودن';
+      case 'acceptance_rate':
+        return 'درصد پذیرش سفر';
+      default:
+        return metric.replaceAll('_', ' ');
+    }
+  }
+
   String _lifecycleText(DriverOffer offer) {
     switch (offer.status) {
       case 'created':
       case 'sent':
-        return 'Waiting for you to take a look.';
+        return 'منتظر این هستیم که طرح را ببینید.';
       case 'viewed':
-        return 'Offer viewed — see the app for progress.';
+        return 'دیده شد — پیشرفت خود را در همین صفحه دنبال کنید.';
       case 'accepted':
-        return 'Accepted — working toward the target.';
+        return 'فعال شد — در مسیر رسیدن به هدف هستید.';
       case 'completed':
-        return 'Target completed! Payout is being processed.';
+        return 'هدف تکمیل شد! پرداخت پاداش در حال انجام است.';
       case 'missed':
-        return 'The deadline passed before the target was reached.';
+        return 'مهلت تمام شد و به هدف نرسیدید.';
       case 'expired':
-        return 'This offer has expired.';
+        return 'این طرح منقضی شده است.';
       case 'paid':
-        return 'Paid. Thank you!';
+        return 'پرداخت انجام شد. ممنون!';
       default:
-        return 'Status: ${offer.status}';
+        return 'وضعیت: ${offer.status}';
     }
   }
 }
@@ -959,16 +1038,33 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    const labels = {
+      'created': 'ایجاد شده',
+      'sent': 'ارسال شده',
+      'viewed': 'دیده شده',
+      'accepted': 'فعال',
+      'completed': 'تکمیل شده',
+      'missed': 'از دست رفته',
+      'expired': 'منقضی شده',
+      'paid': 'پرداخت شد',
+    };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: theme.colorScheme.secondaryContainer,
+        color: status == 'accepted'
+            ? SnappColors.greenSoft
+            : SnappColors.canvas,
         borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: SnappColors.line),
       ),
       child: Text(
-        status.replaceAll('_', ' '),
-        style: theme.textTheme.labelSmall,
+        labels[status] ?? status.replaceAll('_', ' '),
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: status == 'accepted'
+                  ? SnappColors.green
+                  : SnappColors.inkSoft,
+              fontWeight: FontWeight.w700,
+            ),
       ),
     );
   }
@@ -1009,7 +1105,7 @@ class _GrowthScreenState extends State<GrowthScreen> {
                     : LoadState.ready;
         return StateView(
           state: state,
-          emptyLabel: 'No suggestions right now. You are all set.',
+          emptyLabel: 'همه‌چیز مرتب است! فعلاً پیشنهادی برای رشد نداریم.',
           errorLabel: messageForError(
               snapshot.error ?? const ApiException(ApiErrorKind.unknown, '')),
           onRetry: () => setState(() => _future = widget.api.fetchRecommendations()),
@@ -1069,7 +1165,7 @@ class _GrowthBody extends StatelessWidget {
                   ],
                   const SizedBox(height: 8),
                   Text(
-                    'Why: based on your recent activity. Suggestions are not guaranteed outcomes.',
+                    'چرا: بر اساس فعالیت اخیر شما. پیشنهادها نتیجه تضمینی نیستند.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 8),
@@ -1085,7 +1181,7 @@ class _GrowthBody extends StatelessWidget {
                               // Keep the card; a retry can happen later.
                             }
                           },
-                          child: const Text('Not for me'),
+                          child: const Text('برای من نیست'),
                         ),
                       ],
                     ),
@@ -1150,8 +1246,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Card(
                   child: ListTile(
                     leading: const Icon(Icons.logout_outlined),
-                    title: const Text('Sign out'),
-                    subtitle: const Text('Ends your session on this device.'),
+                    title: const Text('خروج از حساب'),
+                    subtitle: const Text('نشست شما روی این دستگاه پایان می‌یابد.'),
                     onTap: () => _confirmSignOut(context),
                   ),
                 ),
@@ -1177,17 +1273,17 @@ Future<void> _confirmSignOut(BuildContext context) async {
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Sign out?'),
+      title: const Text('خروج از حساب؟'),
       content:
-          const Text('You will need to sign in again to see your data.'),
+          const Text('برای دیدن داده‌هایتان باید دوباره وارد شوید.'),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext, false),
-          child: const Text('Cancel'),
+          child: const Text('لغو'),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(dialogContext, true),
-          child: const Text('Sign out'),
+          child: const Text('خروج'),
         ),
       ],
     ),
@@ -1213,18 +1309,18 @@ class _ProfileBody extends StatelessWidget {
           Card(
             child: ListTile(
               leading: const Icon(Icons.visibility_outlined),
-              title: const Text('Staff inspection session'),
+              title: const Text('نشست بازرسی کارکنان'),
               subtitle: Text(
-                'Inspecting driver ${auth.driverRef ?? '—'}. '
-                'Data is read-only.',
+                'در حال بازرسی راننده ${auth.driverRef ?? '—'}. '
+                'داده‌ها فقط خواندنی هستند.',
               ),
             ),
           ),
           Card(
             child: ListTile(
               leading: const Icon(Icons.swap_horiz_outlined),
-              title: const Text('Switch inspected driver'),
-              subtitle: const Text('Pick a different driver to inspect.'),
+              title: const Text('تغییر راننده در حال بازرسی'),
+              subtitle: const Text('راننده دیگری برای بازرسی انتخاب کنید.'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.go(Routes.inspect),
             ),
@@ -1237,15 +1333,15 @@ class _ProfileBody extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Driver ${profile.driverRef}',
+                Text('راننده ${profile.driverRef}',
                     style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),
-                _row('City', profile.city),
-                _row('Account status', profile.accountStatus),
-                _row('Activity status', profile.activityStatus),
+                _row('شهر', profile.city),
+                _row('وضعیت حساب', profile.accountStatus),
+                _row('وضعیت فعالیت', profile.activityStatus),
                 if (profile.serviceRegion.isNotEmpty)
-                  _row('Service region', profile.serviceRegion),
-                _row('Time zone', profile.timeZone),
+                  _row('منطقه سرویس', profile.serviceRegion),
+                _row('منطقه زمانی', profile.timeZone),
               ],
             ),
           ),
@@ -1254,23 +1350,22 @@ class _ProfileBody extends StatelessWidget {
         Card(
           child: ListTile(
             leading: const Icon(Icons.logout_outlined),
-            title: const Text('Sign out'),
-            subtitle: const Text('Ends your session on this device.'),
-            trailing: const Icon(Icons.chevron_right),
+            title: const Text('خروج از حساب'),
+            subtitle: const Text('نشست شما روی این دستگاه پایان می‌یابد.'),
+            trailing: const Icon(Icons.chevron_left),
             onTap: () => _confirmSignOut(context),
           ),
         ),
         const SizedBox(height: 12),
         Card(
           child: ListTile(
-            leading: const Icon(Icons.edit_outlined),
-            title: const Text('Something wrong? Correct your information'),
-            subtitle:
-                const Text('Contact support to update your profile details.'),
-            trailing: const Icon(Icons.chevron_right),
+            leading: const Icon(Icons.support_agent_outlined),
+            title: const Text('پشتیبانی'),
+            subtitle: const Text('برای اصلاح اطلاعات حساب با پشتیبانی تماس بگیرید.'),
+            trailing: const Icon(Icons.chevron_left),
             onTap: () {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Support contact will open here.')),
+                const SnackBar(content: Text('ارتباط با پشتیبانی اینجا باز می‌شود.')),
               );
             },
           ),
@@ -1289,6 +1384,1019 @@ class _ProfileBody extends StatelessWidget {
           Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
         ],
       ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 7. Fleet insight (management dataset served by the backend)
+// ---------------------------------------------------------------------------
+
+/// Persian labels for the dataset's risk levels.
+const Map<String, String> _fleetRiskFa = {
+  'High': 'ریسک زیاد',
+  'Medium': 'ریسک متوسط',
+  'Low': 'ریسک کم',
+};
+
+/// Persian labels for the dataset's churn states.
+const Map<String, String> _fleetChurnFa = {
+  'Churned': 'رکود (۱۴ روز و بیشتر)',
+  'Approaching-14d': 'نزدیک به مرز ۱۴ روز',
+  'Active': 'فعال',
+};
+
+/// Persian labels for the dataset's journey segments.
+const Map<String, String> _fleetSegmentFa = {
+  'Full-time': 'تمام‌وقت',
+  'Part-time': 'پاره‌وقت',
+  'Irregular': 'نامنظم',
+  'Low-activity': 'کم‌فعالیت',
+  'New': 'تازه‌وارد',
+  'Churned/Blocked': 'رکود/مسدود',
+};
+
+/// Persian labels for the dataset's activity stages.
+const Map<String, String> _fleetStageFa = {
+  'Normal': 'عادی',
+  'Early_Disengagement': 'کاهش تعامل',
+  'Turning_Point': 'نقطه عطف',
+  'Churned': 'رکود',
+  'Blocked': 'مسدود',
+};
+
+/// Persian labels for the dataset's pain-point / churn-reason keys.
+const Map<String, String> _fleetNeedFa = {
+  'earnings': 'درآمد',
+  'earnings_drop': 'افت درآمد',
+  'low_fare': 'کرایه کم',
+  'per_trip_bonus': 'پاداش هر سفر',
+  'incentive_mismatch': 'تشویقی ناسازگار',
+  'ineffective_incentives': 'تشویقی بی‌اثر',
+  'scheduling': 'ساعت کاری',
+  'cash': 'نقدینگی',
+  'weekly_target': 'هدف هفتگی',
+  'fuel': 'سوخت',
+  'fuel_cost': 'هزینه سوخت',
+  'fuel_discount': 'تخفیف سوخت',
+  'vehicle_wear': 'فرسودگی خودرو',
+  'vehicle_issue': 'مشکل خودرو',
+  'support_issue': 'پشتیبانی',
+  'platform_issue': 'پلتفرم',
+  'payout_issue': 'تسویه حساب',
+  'app_bug': 'خطای اپلیکیشن',
+  'account_block': 'مسدودی حساب',
+  'another_job': 'شغل دیگر',
+  'moved_city': 'تغییر شهر',
+};
+
+/// Persian labels for the days-idle filter buckets.
+const Map<String, String> _fleetIdleFa = {
+  '0-2': '۰ تا ۲ روز',
+  '3-6': '۳ تا ۶ روز',
+  '7-13': '۷ تا ۱۳ روز',
+  '14+': '۱۴ روز و بیشتر',
+};
+
+String _fleetSegmentLabel(String s) => _fleetSegmentFa[s] ?? s;
+String _fleetStageLabel(String s) => _fleetStageFa[s] ?? s.replaceFirst('_', ' ');
+String _fleetNeedLabel(String key) => _fleetNeedFa[key] ?? key.replaceAll('_', ' ');
+
+String _fleetSortLabel(FleetSortKey k) => switch (k) {
+      FleetSortKey.driverId => 'کد راننده',
+      FleetSortKey.riskScore => 'امتیاز ریسک',
+      FleetSortKey.daysIdle => 'روزهای بی‌سفری',
+      FleetSortKey.rides30 => 'سفرهای ۳۰ روز',
+      FleetSortKey.commission => 'کمیسیون ماهانه',
+    };
+
+/// Compact Persian money label: «۲ میلیون تومان», «۵۰۰ هزار تومان».
+String _faToman(int v) {
+  if (v >= 1000000) return '${faNum(v ~/ 1000000)} میلیون تومان';
+  if (v >= 1000) return '${faNum(v ~/ 1000)} هزار تومان';
+  return '${faNum(v)} تومان';
+}
+
+Color _fleetRiskColor(String risk) => switch (risk) {
+      'High' => SnappColors.badge,
+      'Medium' => const Color(0xFFB98300),
+      _ => SnappColors.green,
+    };
+
+String _fleetRiskLabel(String risk) => _fleetRiskFa[risk] ?? risk;
+String _fleetChurnLabel(String state) => _fleetChurnFa[state] ?? state;
+
+/// Fleet-wide view of the imported management dataset.
+///
+/// Read-only: lists every driver snapshot served by
+/// ``GET /api/fleet/snapshots/`` and opens the full dataset document
+/// for a selected driver in a bottom sheet.
+class FleetInsightScreen extends StatefulWidget {
+  const FleetInsightScreen({super.key});
+
+  @override
+  State<FleetInsightScreen> createState() => _FleetInsightScreenState();
+}
+
+class _FleetInsightScreenState extends State<FleetInsightScreen> {
+  ApiClient? _api;
+  Future<List<FleetSnapshotSummary>>? _future;
+
+  /// Last non-null result of [_future], so the filter/sort buttons can
+  /// open their sheets with the full option set even mid-rebuild.
+  List<FleetSnapshotSummary>? _futureData;
+
+  String _query = '';
+  FleetFilters _filters = FleetFilters.empty;
+  FleetSortKey _sortKey = FleetSortKey.driverId;
+  bool _sortAsc = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _api ??= DriverOsScope.apiOf(context);
+    _future ??= _api!.fetchFleetSnapshots();
+  }
+
+  void _reload() {
+    setState(() => _future = _api!.fetchFleetSnapshots());
+  }
+
+  List<FleetSnapshotSummary> _prepare(List<FleetSnapshotSummary> all) {
+    final out = applyFleetFilters(all, _query, _filters);
+    sortFleetSummaries(out, _sortKey, _sortAsc);
+    return out;
+  }
+
+  void _removeFilter(String key) {
+    setState(() {
+      switch (key) {
+        case 'city':
+          _filters = _filters.copyWith(city: null);
+        case 'segment':
+          _filters = _filters.copyWith(segment: null);
+        case 'churnState':
+          _filters = _filters.copyWith(churnState: null);
+        case 'risk':
+          _filters = _filters.copyWith(risk: null);
+        case 'activityStage':
+          _filters = _filters.copyWith(activityStage: null);
+        case 'mainNeed':
+          _filters = _filters.copyWith(mainNeed: null);
+        case 'score':
+          _filters = _filters.copyWith(scoreMin: 0, scoreMax: 100);
+        case 'idleBucket':
+          _filters = _filters.copyWith(clearIdleBucket: true);
+        case 'minRides':
+          _filters = _filters.copyWith(minRides: null);
+        case 'minCommission':
+          _filters = _filters.copyWith(minCommission: null);
+        case 'onlyWithTrip':
+          _filters = _filters.copyWith(onlyWithTrip: false);
+      }
+    });
+  }
+
+  /// Filter sheet: edits a draft, applies on «اعمال».
+  Future<void> _openFilters(List<FleetSnapshotSummary> all) async {
+    var draft = _filters;
+    final result = await showModalBottomSheet<FleetFilters>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) => _FleetFilterSheet(
+          all: all,
+          draft: draft,
+          onChanged: (f) => setSheetState(() => draft = f),
+          onReset: () => setSheetState(() => draft = FleetFilters.empty),
+          onApply: () => Navigator.of(sheetContext).pop(draft),
+        ),
+      ),
+    );
+    if (result != null) setState(() => _filters = result);
+  }
+
+  /// Sort sheet: tapping an option applies it and closes.
+  void _openSort() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text('ترتیب بر اساس',
+                        style: Theme.of(context).textTheme.titleMedium),
+                  ),
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      setState(() => _sortAsc = !_sortAsc);
+                    },
+                    icon: Icon(_sortAsc
+                        ? Icons.arrow_upward
+                        : Icons.arrow_downward),
+                    label: Text(_sortAsc ? 'صعودی' : 'نزولی'),
+                  ),
+                ],
+              ),
+            ),
+            for (final key in FleetSortKey.values)
+              ListTile(
+                title: Text(_fleetSortLabel(key)),
+                trailing: key == _sortKey
+                    ? const Icon(Icons.check, color: SnappColors.green)
+                    : null,
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  setState(() => _sortKey = key);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('تحلیل ناوگان')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    onChanged: (value) => setState(() => _query = value),
+                    decoration: const InputDecoration(
+                      labelText: 'جست‌وجو',
+                      hintText: 'کد راننده، شهر، نیاز…',
+                      prefixIcon: Icon(Icons.search),
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  tooltip: 'فیلترها',
+                  onPressed: () {
+                    final all = _futureData;
+                    if (all != null) _openFilters(all);
+                  },
+                  icon: Badge(
+                    isLabelVisible: _filters.activeCount > 0,
+                    label: Text(faNum(_filters.activeCount)),
+                    child: const Icon(Icons.filter_list),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                IconButton.filledTonal(
+                  tooltip: 'ترتیب',
+                  onPressed: _openSort,
+                  icon: const Icon(Icons.sort),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: FutureBuilder<List<FleetSnapshotSummary>>(
+              future: _future,
+              builder: (context, snapshot) {
+                final state = snapshot.connectionState != ConnectionState.done
+                    ? LoadState.loading
+                    : snapshot.hasError
+                        ? LoadState.error
+                        : LoadState.ready;
+                final all = snapshot.data;
+                if (all != null) _futureData = all;
+                return StateView(
+                  state: state,
+                  loadingLabel: 'در حال بارگذاری ناوگان…',
+                  errorLabel: messageForError(snapshot.error ??
+                      const ApiException(ApiErrorKind.unknown, '')),
+                  onRetry: _reload,
+                  content: all != null
+                      ? _FleetResult(
+                          filtered: _prepare(all),
+                          all: all,
+                          filters: _filters,
+                          sortKey: _sortKey,
+                          sortAsc: _sortAsc,
+                          onClearFilters: () =>
+                              setState(() => _filters = FleetFilters.empty),
+                          onRemoveFilter: _removeFilter,
+                          onOpenSort: _openSort,
+                        )
+                      : null,
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The filtered fleet view: active-filter chips, result count, list.
+class _FleetResult extends StatelessWidget {
+  final List<FleetSnapshotSummary> all;
+  final List<FleetSnapshotSummary> filtered;
+  final FleetFilters filters;
+  final FleetSortKey sortKey;
+  final bool sortAsc;
+  final VoidCallback onClearFilters;
+  final ValueChanged<String> onRemoveFilter;
+  final VoidCallback onOpenSort;
+
+  const _FleetResult({
+    required this.all,
+    required this.filtered,
+    required this.filters,
+    required this.sortKey,
+    required this.sortAsc,
+    required this.onClearFilters,
+    required this.onRemoveFilter,
+    required this.onOpenSort,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final chips = _activeChips();
+    if (filtered.isEmpty) {
+      return _withChips(
+        chips,
+        Center(
+          child: Text('نتیجه‌ای پیدا نشد.', style: theme.textTheme.bodyMedium),
+        ),
+      );
+    }
+    return _withChips(
+      chips,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Text(
+              '${faNum(filtered.length)} راننده از ${faNum(all.length)}',
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ),
+          Expanded(child: _FleetList(data: filtered)),
+        ],
+      ),
+    );
+  }
+
+  Widget _withChips(List<Widget> chips, Widget child) {
+    if (chips.isEmpty) return child;
+    return Column(
+      children: [
+        SizedBox(
+          height: 44,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            reverse: true,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(children: chips),
+          ),
+        ),
+        Expanded(child: child),
+      ],
+    );
+  }
+
+  List<Widget> _activeChips() {
+    final out = <Widget>[];
+    void chip(String key, String label) {
+      out.add(InputChip(
+        label: Text(label),
+        visualDensity: VisualDensity.compact,
+        onDeleted: () => onRemoveFilter(key),
+      ));
+    }
+
+    if (filters.city != null) chip('city', 'شهر: ${filters.city!}');
+    if (filters.segment != null) {
+      chip('segment', 'سبک: ${_fleetSegmentLabel(filters.segment!)}');
+    }
+    if (filters.churnState != null) {
+      chip('churnState', 'وضعیت: ${_fleetChurnLabel(filters.churnState!)}');
+    }
+    if (filters.risk != null) {
+      chip('risk', 'ریسک: ${_fleetRiskLabel(filters.risk!)}');
+    }
+    if (filters.activityStage != null) {
+      chip('activityStage', 'مرحله: ${_fleetStageLabel(filters.activityStage!)}');
+    }
+    if (filters.mainNeed != null) {
+      chip('mainNeed', 'نیاز: ${_fleetNeedLabel(filters.mainNeed!)}');
+    }
+    if (filters.scoreMin > 0 || filters.scoreMax < 100) {
+      chip('score', 'امتیاز: ${faNum(filters.scoreMin)}–${faNum(filters.scoreMax)}');
+    }
+    if (filters.idleBucket != null) {
+      chip('idleBucket', 'بی‌سفری: ${_fleetIdleFa[filters.idleBucket!] ?? filters.idleBucket!}');
+    }
+    if (filters.minRides != null) {
+      chip('minRides', 'سفر ۳۰روزه: ${faNum(filters.minRides!)}+');
+    }
+    if (filters.minCommission != null) {
+      chip('minCommission', 'کمیسیون: ${_faToman(filters.minCommission!)}+');
+    }
+    if (filters.onlyWithTrip) chip('onlyWithTrip', 'فقط با سفر ثبت‌شده');
+
+    if (out.isEmpty) return const [];
+    return [
+      InputChip(
+        avatar: Icon(
+          sortAsc ? Icons.arrow_upward : Icons.arrow_downward,
+          size: 18,
+        ),
+        label: Text('ترتیب: ${_fleetSortLabel(sortKey)}'),
+        visualDensity: VisualDensity.compact,
+        onPressed: onOpenSort,
+      ),
+      ...out,
+      InputChip(
+        label: const Text('پاک کردن همه'),
+        visualDensity: VisualDensity.compact,
+        onPressed: onClearFilters,
+      ),
+    ];
+  }
+}
+
+class _FleetList extends StatelessWidget {
+  final List<FleetSnapshotSummary> data;
+  const _FleetList({required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: data.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      itemBuilder: (context, index) {
+        final s = data[index];
+        return Card(
+          margin: EdgeInsets.zero,
+          child: ListTile(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            onTap: () => _showSnapshotSheet(context, s.driverId),
+            title: Text(
+              'راننده ${faNum(s.driverId)} · ${s.city}',
+              style: theme.textTheme.titleSmall,
+            ),
+            subtitle: Text(
+              '${_fleetChurnLabel(s.churnState)} · '
+              '${s.daysSinceLastTrip != null ? '${faNum(s.daysSinceLastTrip!)} روز بی‌سفر' : 'بدون سفر ثبت‌شده'}'
+              ' · ${faNum(s.score)} امتیاز ریسک'
+              '${s.mainNeed != null ? ' · نیاز: ${_fleetNeedLabel(s.mainNeed!)}' : ''}',
+            ),
+            trailing: Chip(
+              label: Text(
+                _fleetRiskLabel(s.risk),
+                style: TextStyle(
+                  color: _fleetRiskColor(s.risk),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              backgroundColor: _fleetRiskColor(s.risk).withAlpha(26),
+              visualDensity: VisualDensity.compact,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Bottom sheet for field filters and advanced filters.
+///
+/// Edits a [FleetFilters] draft; nothing is committed until «اعمال».
+class _FleetFilterSheet extends StatelessWidget {
+  final List<FleetSnapshotSummary> all;
+  final FleetFilters draft;
+  final ValueChanged<FleetFilters> onChanged;
+  final VoidCallback onReset;
+  final VoidCallback onApply;
+
+  const _FleetFilterSheet({
+    required this.all,
+    required this.draft,
+    required this.onChanged,
+    required this.onReset,
+    required this.onApply,
+  });
+
+  List<String> _distinct(Iterable<String?> source) => source
+      .whereType<String>()
+      .where((v) => v.isNotEmpty)
+      .toSet()
+      .toList()
+    ..sort();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cities = _distinct(all.map((s) => s.city));
+    final segments = _distinct(all.map((s) => s.segment));
+    final stages = _distinct(all.map((s) => s.activityStage));
+    final needs = _distinct(all.map((s) => s.mainNeed));
+    const risks = ['High', 'Medium', 'Low'];
+    const churnStates = ['Active', 'Approaching-14d', 'Churned'];
+
+    Widget section(String title, Widget child) => Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: theme.textTheme.titleSmall),
+              const SizedBox(height: 8),
+              child,
+            ],
+          ),
+        );
+
+    Widget chips(
+      List<String> options,
+      String? selected,
+      ValueChanged<String?> onPick,
+      String Function(String) label,
+    ) =>
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            ChoiceChip(
+              label: const Text('همه'),
+              selected: selected == null,
+              onSelected: (_) => onPick(null),
+            ),
+            for (final o in options)
+              ChoiceChip(
+                label: Text(label(o)),
+                selected: selected == o,
+                onSelected: (on) => onPick(on ? o : null),
+              ),
+          ],
+        );
+
+    return SizedBox(
+      height: MediaQuery.of(context).size.height * .85,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text('فیلترها', style: theme.textTheme.titleMedium),
+                ),
+                TextButton(onPressed: onReset, child: const Text('بازنشانی')),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              children: [
+                section('شهر', chips(
+                    cities, draft.city, (v) => onChanged(draft.copyWith(city: v)), (v) => v)),
+                section('سبک سفر', chips(segments, draft.segment,
+                    (v) => onChanged(draft.copyWith(segment: v)), _fleetSegmentLabel)),
+                section('وضعیت رکود', chips(churnStates, draft.churnState,
+                    (v) => onChanged(draft.copyWith(churnState: v)), _fleetChurnLabel)),
+                section('ریسک', chips(risks, draft.risk,
+                    (v) => onChanged(draft.copyWith(risk: v)), _fleetRiskLabel)),
+                section('مرحله فعالیت', chips(stages, draft.activityStage,
+                    (v) => onChanged(draft.copyWith(activityStage: v)), _fleetStageLabel)),
+                if (needs.isNotEmpty)
+                  section('نیاز اصلی', chips(needs, draft.mainNeed,
+                      (v) => onChanged(draft.copyWith(mainNeed: v)), _fleetNeedLabel)),
+                section('فیلترهای پیشرفته', _advancedSections(theme, section)),
+              ],
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('بستن'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: onApply,
+                      child: const Text('اعمال'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Advanced filters: score range, idle buckets, ride/commission floors,
+  /// and the has-trip toggle.
+  Widget _advancedSections(
+    ThemeData theme,
+    Widget Function(String, Widget) section,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'امتیاز ریسک: ${faNum(draft.scoreMin)} تا ${faNum(draft.scoreMax)}',
+          style: theme.textTheme.bodySmall,
+        ),
+        RangeSlider(
+          values: RangeValues(draft.scoreMin, draft.scoreMax),
+          min: 0,
+          max: 100,
+          divisions: 20,
+          labels: RangeLabels(
+            faNum(draft.scoreMin),
+            faNum(draft.scoreMax),
+          ),
+          onChanged: (v) =>
+              onChanged(draft.copyWith(scoreMin: v.start, scoreMax: v.end)),
+        ),
+        const SizedBox(height: 8),
+        Text('روزهای بی‌سفری', style: theme.textTheme.bodySmall),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final entry in fleetIdleBuckets.keys)
+              ChoiceChip(
+                label: Text(_fleetIdleFa[entry] ?? entry),
+                selected: draft.idleBucket == entry,
+                onSelected: (on) => onChanged(draft.copyWith(
+                    clearIdleBucket: true, idleBucket: on ? entry : null)),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text('حداقل سفر در ۳۰ روز اخیر', style: theme.textTheme.bodySmall),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final floor in const [null, 10, 20, 50])
+              ChoiceChip(
+                label: Text(floor == null ? 'همه' : '${faNum(floor)}+'),
+                selected: draft.minRides == floor,
+                onSelected: (on) =>
+                    onChanged(draft.copyWith(minRides: on ? floor : null)),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text('حداقل کمیسیون ماهانه', style: theme.textTheme.bodySmall),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final floor in const [null, 500000, 1000000, 2000000])
+              ChoiceChip(
+                label: Text(floor == null ? 'همه' : '${_faToman(floor)}+'),
+                selected: draft.minCommission == floor,
+                onSelected: (on) =>
+                    onChanged(draft.copyWith(minCommission: on ? floor : null)),
+              ),
+          ],
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('فقط راننده‌های با سفر ثبت‌شده'),
+          value: draft.onlyWithTrip,
+          onChanged: (on) => onChanged(draft.copyWith(onlyWithTrip: on)),
+        ),
+      ],
+    );
+  }
+}
+
+Future<void> _showSnapshotSheet(BuildContext context, int driverId) {
+  final api = DriverOsScope.apiOf(context);
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.85,
+      maxChildSize: 0.95,
+      minChildSize: 0.5,
+      builder: (_, scrollController) => _SnapshotSheet(
+        api: api,
+        driverId: driverId,
+        scrollController: scrollController,
+      ),
+    ),
+  );
+}
+
+class _SnapshotSheet extends StatefulWidget {
+  final ApiClient api;
+  final int driverId;
+  final ScrollController scrollController;
+  const _SnapshotSheet({
+    required this.api,
+    required this.driverId,
+    required this.scrollController,
+  });
+
+  @override
+  State<_SnapshotSheet> createState() => _SnapshotSheetState();
+}
+
+class _SnapshotSheetState extends State<_SnapshotSheet> {
+  late Future<DriverSnapshot> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.api.fetchDriverSnapshot(widget.driverId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<DriverSnapshot>(
+      future: _future,
+      builder: (context, snapshot) {
+        final state = snapshot.connectionState != ConnectionState.done
+            ? LoadState.loading
+            : snapshot.hasError
+                ? LoadState.error
+                : LoadState.ready;
+        return StateView(
+          state: state,
+          loadingLabel: 'در حال بارگذاری پرونده راننده…',
+          errorLabel: messageForError(
+              snapshot.error ?? const ApiException(ApiErrorKind.unknown, '')),
+          onRetry: () => setState(() => _future =
+              widget.api.fetchDriverSnapshot(widget.driverId)),
+          content: snapshot.hasData
+              ? _SnapshotBody(
+                  snapshot: snapshot.data!,
+                  scrollController: widget.scrollController,
+                )
+              : null,
+        );
+      },
+    );
+  }
+}
+
+class _SnapshotBody extends StatelessWidget {
+  final DriverSnapshot snapshot;
+  final ScrollController scrollController;
+  const _SnapshotBody({required this.snapshot, required this.scrollController});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final s = snapshot;
+    final weeks = s.weeklyRides;
+    final stages = s.weeklyStages;
+    final maxWeek = weeks.isEmpty ? 1 : weeks.reduce((a, b) => a > b ? a : b);
+    final stageColors = {
+      'Normal': SnappColors.green,
+      'Early_Disengagement': const Color(0xFFB98300),
+      'Turning_Point': SnappColors.badge,
+      'Churned': SnappColors.badge,
+    };
+
+    Widget fact(String label, String value) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(value,
+                style: theme.textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 2),
+            Text(label,
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          ],
+        );
+
+    return ListView(
+      controller: scrollController,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text('راننده ${faNum(s.driverId)} · ${s.city}',
+                  style: theme.textTheme.headlineSmall),
+            ),
+            Chip(
+              label: Text(_fleetRiskLabel(s.risk)),
+              backgroundColor: _fleetRiskColor(s.risk).withAlpha(26),
+              labelStyle: TextStyle(
+                  color: _fleetRiskColor(s.risk), fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+        Text(
+          '${_fleetChurnLabel(s.churnState)} · ${s.segment} · کیفیت داده: ${s.dataQuality}',
+          style: theme.textTheme.bodySmall
+              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 16),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('وضعیت ۳۰ روز اخیر', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    fact('روز بی‌سفر', faNum(s.daysSinceLastTrip)),
+                    fact('تا مرز ۱۴ روز',
+                        s.daysTo14dLine > 0 ? faNum(s.daysTo14dLine) : 'گذشته'),
+                    fact('سفرها (این ماه ↔ ماه قبل)',
+                        '${faNum(s.ridesLast30)} ↔ ${faNum(s.ridesPrev30)}'),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    fact('کمیسیون اسنپ (تومان)', faGroup(s.commission)),
+                    fact('درآمد خالص راننده (تومان)', faGroup(s.netIncome)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (weeks.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('سفرهای هفته‌های اخیر', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 110,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        for (var i = 0; i < weeks.length; i++)
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                Text(faNum(weeks[i]),
+                                    style: theme.textTheme.bodySmall),
+                                const SizedBox(height: 4),
+                                Container(
+                                  height: maxWeek == 0
+                                      ? 4
+                                      : 60 * weeks[i] / maxWeek + 4,
+                                  decoration: BoxDecoration(
+                                    color: stageColors[stages[i]] ??
+                                        theme.colorScheme.outline,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text('هفته ${faNum(i + 1)}',
+                                    style: theme.textTheme.bodySmall),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('دلایل دردسر و ریزش', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
+                if (s.painPoints.isEmpty && s.churnReasons.isEmpty)
+                  Text('موردی ثبت نشده است.',
+                      style: theme.textTheme.bodyMedium),
+                ...s.painPoints.map((p) => ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      leading: const Icon(Icons.report_problem_outlined,
+                          size: 20),
+                      title: Text(faStr('${p[0]}')),
+                      subtitle: Text(p.length > 2
+                          ? faStr('شدت: ${p[1]} · منبع: ${p[2]}')
+                          : ''),
+                    )),
+                ...s.churnReasons.map((w) => ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      leading: const Icon(Icons.logout, size: 20,
+                          color: SnappColors.badge),
+                      title: Text(faStr('${w[0]}')),
+                      subtitle: const Text('دلیل ریزش'),
+                    )),
+              ],
+            ),
+          ),
+        ),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('تیکت‌های پشتیبانی', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
+                if (s.tickets.isEmpty)
+                  Text('تیکتی ثبت نشده است.',
+                      style: theme.textTheme.bodyMedium),
+                ...s.tickets.map((t) => ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      leading: Icon(
+                        t.length > 2 && '${t[2]}' == 'resolved'
+                            ? Icons.check_circle_outline
+                            : Icons.error_outline,
+                        size: 20,
+                        color: t.length > 2 && '${t[2]}' == 'resolved'
+                            ? SnappColors.green
+                            : SnappColors.badge,
+                      ),
+                      title: Text(faStr('${t[0]}')),
+                      subtitle: Text(t.length > 1
+                          ? faStr('${t[1]}'.split(' ')[0])
+                          : ''),
+                    )),
+              ],
+            ),
+          ),
+        ),
+        Card(
+          color: SnappColors.greenSoft,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                const Icon(Icons.recommend, color: SnappColors.greenDeep),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'اقدام پیشنهادی: ${s.recommendedAction.isEmpty ? 'نیازی نیست' : s.recommendedAction}',
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

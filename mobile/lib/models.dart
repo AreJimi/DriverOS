@@ -281,3 +281,131 @@ class ChurnStatus {
         warningDays: (json['warning_days'] as num?)?.toInt() ?? 4,
       );
 }
+
+/// Fleet snapshot summary from GET /api/fleet/snapshots/.
+///
+/// One entry per driver in the imported management dataset; the full
+/// per-driver document is fetched separately via [ApiClient.fetchDriverSnapshot]
+/// (GET /api/fleet/snapshots/`<id>`/).
+class FleetSnapshotSummary {
+  final int driverId;
+  final String city;
+  final String risk;
+  final String churnState;
+  final String activityStage;
+  final int score;
+  final int? daysSinceLastTrip;
+  final String segment;
+  final String? mainNeed;
+  final int? ridesLast30d;
+  final int? prevRides30d;
+  final int? commissionMonthly;
+  final int? daysToChurnLine;
+  final String? dataQuality;
+  final DateTime? importedAt;
+
+  const FleetSnapshotSummary({
+    required this.driverId,
+    required this.city,
+    required this.risk,
+    required this.churnState,
+    required this.activityStage,
+    required this.score,
+    this.daysSinceLastTrip,
+    required this.segment,
+    this.mainNeed,
+    this.ridesLast30d,
+    this.prevRides30d,
+    this.commissionMonthly,
+    this.daysToChurnLine,
+    this.dataQuality,
+    this.importedAt,
+  });
+
+  factory FleetSnapshotSummary.fromJson(Map<String, dynamic> json) =>
+      FleetSnapshotSummary(
+        driverId: (json['driver_id'] as num?)?.toInt() ?? 0,
+        city: json['city'] as String? ?? '',
+        risk: json['risk'] as String? ?? '',
+        churnState: json['churn_state'] as String? ?? '',
+        activityStage: json['activity_stage'] as String? ?? '',
+        score: (json['score'] as num?)?.toInt() ?? 0,
+        daysSinceLastTrip: (json['days_since_last_trip'] as num?)?.toInt(),
+        segment: json['segment'] as String? ?? '',
+        mainNeed: json['main_need'] as String?,
+        ridesLast30d: (json['rides_last_30d'] as num?)?.toInt(),
+        prevRides30d: (json['prev_rides_30d'] as num?)?.toInt(),
+        commissionMonthly: (json['commission_monthly'] as num?)?.toInt(),
+        daysToChurnLine: (json['days_to_churn_line'] as num?)?.toInt(),
+        dataQuality: json['data_quality'] as String?,
+        importedAt: json['imported_at'] != null
+            ? DateTime.tryParse(json['imported_at'] as String)
+            : null,
+      );
+}
+
+/// Full per-driver dataset document from GET /api/fleet/snapshots/`<id>`/.
+///
+/// The backend stores the management dataset verbatim (the same compact
+/// field names the operations dashboard uses), so this model wraps the
+/// raw document and exposes typed getters for the fields the app shows.
+class DriverSnapshot {
+  final int driverId;
+  final Map<String, dynamic> data;
+
+  const DriverSnapshot({required this.driverId, required this.data});
+
+  factory DriverSnapshot.fromJson(Map<String, dynamic> json) => DriverSnapshot(
+        driverId: (json['driver_id'] as num?)?.toInt() ?? 0,
+        data: (json['data'] as Map<String, dynamic>?) ?? const {},
+      );
+
+  // Typed views over the compact dataset field names.
+
+  String get city => data['city'] as String? ?? '';
+  String get risk => data['risk'] as String? ?? '';
+  String get churnState => data['cs'] as String? ?? '';
+  String get activityStage => data['st'] as String? ?? '';
+  String get segment => data['seg'] as String? ?? '';
+  int get score => (data['score'] as num?)?.toInt() ?? 0;
+  int get daysSinceLastTrip => (data['last'] as num?)?.toInt() ?? 0;
+  int get daysTo14dLine => (data['to14'] as num?)?.toInt() ?? 0;
+  int get ridesLast30 => (data['r30'] as num?)?.toInt() ?? 0;
+  int get ridesPrev30 => (data['rp30'] as num?)?.toInt() ?? 0;
+  int get commission => (data['comm'] as num?)?.toInt() ?? 0;
+  int get netIncome => (data['net'] as num?)?.toInt() ?? 0;
+  String get recommendedAction => data['rec'] as String? ?? '';
+  String get campaign => data['camp'] as String? ?? '';
+  String get funnelStage => data['fun'] as String? ?? '';
+  String get dataQuality => data['dq'] as String? ?? '';
+
+  /// Rides per week for the last 8 weeks (dataset order, oldest first).
+  List<int> get weeklyRides =>
+      ((data['wk'] as List<dynamic>?) ?? const [])
+          .map((e) => (e as num?)?.toInt() ?? 0)
+          .toList();
+
+  /// Journey stage per week, matching [weeklyRides].
+  List<String> get weeklyStages =>
+      ((data['wst'] as List<dynamic>?) ?? const [])
+          .map((e) => e as String? ?? '')
+          .toList();
+
+  /// Pain points: [type, severity, source, date] rows.
+  List<List<dynamic>> get painPoints =>
+      ((data['pain'] as List<dynamic>?) ?? const [])
+          .whereType<List<dynamic>>()
+          .toList();
+
+  /// Recorded churn reasons: [reason, evidence] rows.
+  List<List<dynamic>> get churnReasons =>
+      ((data['why'] as List<dynamic>?) ?? const [])
+          .whereType<List<dynamic>>()
+          .toList();
+
+  /// Support tickets: [reason, date, outcome, repeatCount] rows.
+  List<List<dynamic>> get tickets =>
+      ((data['tix'] as List<dynamic>?) ?? const [])
+          .whereType<List<dynamic>>()
+          .toList();
+}

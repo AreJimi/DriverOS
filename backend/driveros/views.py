@@ -58,6 +58,14 @@ from driveros.services import churn as churn_service
 from driveros.services import incentives as incentive_service
 from driveros.services import metrics as metrics_service
 from driveros.services import segments as segment_service
+from fleetdata.services import (
+    activity_summary_from_snapshot,
+    churn_status_from_snapshot,
+    earnings_summary_from_snapshot,
+    is_default_trailing_window,
+    profile_overrides,
+    snapshot_for_driver,
+)
 
 
 def _driver_for(request) -> Driver:
@@ -147,7 +155,13 @@ class DriverMeViewSet(viewsets.GenericViewSet, mixins.RetrieveModelMixin):
 
     def list(self, request, *args, **kwargs):
         driver = _driver_for(request)
-        return Response(self.get_serializer(driver).data)
+        data = self.get_serializer(driver).data
+        # Dataset-linked drivers (driver_ref = dataset id) surface the
+        # imported dataset's city on top of the bare demo profile row.
+        snapshot = snapshot_for_driver(driver)
+        if snapshot is not None:
+            data.update(profile_overrides(snapshot))
+        return Response(data)
 
     def retrieve(self, request, *args, **kwargs):
         return self.list(request, *args, **kwargs)
@@ -184,7 +198,15 @@ class DriverActivityViewSet(viewsets.GenericViewSet):
     def summary(self, request):
         driver = _driver_for(request)
         start, end = _parse_period(request)
-        summary = metrics_service.activity_summary(driver, start, end)
+        snapshot = snapshot_for_driver(driver)
+        if snapshot is not None and is_default_trailing_window(
+            start, end, timezone.localdate()
+        ):
+            # Dataset-linked driver: serve the imported dataset's own
+            # last-30-days window (custom periods stay relational).
+            summary = activity_summary_from_snapshot(snapshot, start, end)
+        else:
+            summary = metrics_service.activity_summary(driver, start, end)
         return Response(ActivitySummarySerializer(summary.__dict__).data)
 
     @action(detail=False, methods=['get'])
@@ -216,7 +238,15 @@ class DriverEarningsViewSet(viewsets.GenericViewSet):
         driver = _driver_for(request)
         start, end = _parse_period(request)
         currency = request.query_params.get('currency', 'IRR')
-        summary = metrics_service.earnings_summary(driver, start, end, currency)
+        snapshot = snapshot_for_driver(driver)
+        if snapshot is not None and is_default_trailing_window(
+            start, end, timezone.localdate()
+        ):
+            # Dataset-linked driver: the imported dataset is denominated
+            # in Toman, so the snapshot carries its own currency (IRT).
+            summary = earnings_summary_from_snapshot(snapshot, start, end)
+        else:
+            summary = metrics_service.earnings_summary(driver, start, end, currency)
         return Response(EarningsSummarySerializer(summary.__dict__).data)
 
 
@@ -234,6 +264,10 @@ class DriverSegmentViewSet(viewsets.GenericViewSet):
     @action(detail=False, methods=['get'])
     def churn_status(self, request):
         driver = _driver_for(request)
+        snapshot = snapshot_for_driver(driver)
+        if snapshot is not None:
+            # Dataset-linked driver: the dataset's own churn status.
+            return Response(churn_status_from_snapshot(snapshot))
         evaluation = churn_service.evaluate_churn_state(driver)
         latest = (
             ChurnSignal.objects.filter(driver=driver).order_by('-evaluated_at').first()

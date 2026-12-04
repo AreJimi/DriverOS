@@ -9,6 +9,7 @@ import 'package:driveros_app/api_client.dart';
 import 'package:driveros_app/app_router.dart';
 import 'package:driveros_app/app_scope.dart';
 import 'package:driveros_app/auth_controller.dart';
+import 'package:driveros_app/fleet_query.dart';
 import 'package:driveros_app/models.dart';
 import 'package:driveros_app/screens.dart';
 import 'package:driveros_app/ui_state.dart';
@@ -401,10 +402,10 @@ void main() {
       ));
 
       await tester.enterText(
-          find.widgetWithText(TextFormField, 'Username'), 'someone');
+          find.widgetWithText(TextFormField, 'نام کاربری'), 'someone');
       await tester.enterText(
-          find.widgetWithText(TextFormField, 'Password'), 'secret');
-      await tester.tap(find.text('Sign in'));
+          find.widgetWithText(TextFormField, 'رمز عبور'), 'secret');
+      await tester.tap(find.text('ورود'));
       await tester.pumpAndSettle();
 
       expect(
@@ -435,10 +436,10 @@ void main() {
       ));
 
       await tester.enterText(
-          find.widgetWithText(TextFormField, 'Username'), 'someone');
+          find.widgetWithText(TextFormField, 'نام کاربری'), 'someone');
       await tester.enterText(
-          find.widgetWithText(TextFormField, 'Password'), 'wrong');
-      await tester.tap(find.text('Sign in'));
+          find.widgetWithText(TextFormField, 'رمز عبور'), 'wrong');
+      await tester.tap(find.text('ورود'));
       await tester.pumpAndSettle();
 
       expect(find.text('Invalid credentials.'), findsOneWidget);
@@ -468,7 +469,7 @@ void main() {
         ),
       ));
       expect(find.text('Failed'), findsOneWidget);
-      await tester.tap(find.text('Try again'));
+      await tester.tap(find.text('تلاش دوباره'));
       expect(retried, isTrue);
     });
   });
@@ -499,9 +500,9 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: EarningsScreen(api: client)));
       await tester.pumpAndSettle();
 
-      expect(find.text('Estimated net earnings'), findsOneWidget);
-      expect(find.text('Not available'), findsWidgets);
-      expect(find.text('Not reported'), findsWidgets);
+      expect(find.text('درآمد خالص تقریبی'), findsOneWidget);
+      expect(find.text('در دسترس نیست'), findsWidgets);
+      expect(find.text('گزارش نشده'), findsWidgets);
       expect(find.byType(StaleDataBanner), findsOneWidget);
     });
 
@@ -512,7 +513,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: EarningsScreen(api: client)));
       await tester.pumpAndSettle();
 
-      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('تلاش دوباره'), findsOneWidget);
     });
   });
 
@@ -529,7 +530,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: IncentivesScreen(api: client)));
       await tester.pumpAndSettle();
 
-      expect(find.text('No offers right now. New offers will appear here.'),
+      expect(find.text('در حال حاضر طرح تشویقی فعالی ندارید. طرح‌های جدید اینجا نمایش داده می‌شوند.'),
           findsOneWidget);
     });
 
@@ -563,9 +564,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Synthetic weekly offer'), findsOneWidget);
-      expect(find.text('Target completed! Payout is being processed.'),
+      expect(find.text('هدف تکمیل شد! پرداخت پاداش در حال انجام است.'),
           findsOneWidget);
-      expect(find.text('completed'), findsOneWidget); // status chip
+      expect(find.text('تکمیل شده'), findsOneWidget); // status chip
     });
   });
 
@@ -597,9 +598,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Synthetic suggested action'), findsOneWidget);
-      expect(find.text('Not for me'), findsOneWidget);
+      expect(find.text('برای من نیست'), findsOneWidget);
 
-      await tester.tap(find.text('Not for me'));
+      await tester.tap(find.text('برای من نیست'));
       await tester.pumpAndSettle();
       expect(feedbackCalls, 1);
     });
@@ -627,7 +628,7 @@ void main() {
     testWidgets('unauthenticated driver is redirected to login',
         (tester) async {
       await pumpApp(tester, httpClient: MockClient((_) async => _json({})));
-      expect(find.text('Sign in to your driver account'), findsOneWidget);
+      expect(find.text('ورود به حساب راننده'), findsOneWidget);
     });
 
     testWidgets('authenticated driver reaches the home shell',
@@ -666,7 +667,7 @@ void main() {
         }),
         tokenStore: store,
       );
-      expect(find.text('DriverOS'), findsOneWidget);
+      expect(find.text('اسنپ راننده'), findsOneWidget);
     });
 
     testWidgets('staff without a selected driver is routed to the picker',
@@ -700,7 +701,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      expect(find.text('Select a driver to inspect'), findsOneWidget);
+      expect(find.text('انتخاب راننده برای بازرسی'), findsOneWidget);
     });
 
     testWidgets('driveros://superapp deep link opens the handoff screen',
@@ -745,13 +746,13 @@ void main() {
       // handoff screen's frame.
       await tester.pump(); // flush the router navigation microtask
       await tester.pump(); // handoff screen mounts and starts exchanging
-      expect(find.text('Signing you in from the superapp…'), findsOneWidget);
+      expect(find.text('در حال ورود از طریق سوپراپ…'), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 50)); // exchange completes
       await tester.pump(); // rebuild after the redirect into the app
 
       expect(auth.status, AuthStatus.authenticated);
       expect(await store.read(), 'exchanged-token');
-      expect(find.text('DriverOS'), findsOneWidget);
+      expect(find.text('اسنپ راننده'), findsOneWidget);
     });
 
     test('deepLinkLocation maps known hosts and preserves the query', () {
@@ -817,7 +818,7 @@ void main() {
       expect(auth.driverRef, 'D-2');
       expect(client.inspectedDriverRef, 'D-2');
       // The router moved into the app after the selection.
-      expect(find.text('DriverOS'), findsOneWidget);
+      expect(find.text('اسنپ راننده'), findsOneWidget);
     });
 
     testWidgets('search filters the directory by reference and city',
@@ -864,6 +865,110 @@ void main() {
 
       expect(find.text('D-1'), findsNothing);
       expect(find.text('D-2'), findsOneWidget);
+    });
+  });
+
+  group('Fleet query (filters and sorting)', () {
+    FleetSnapshotSummary s(
+      int id, {
+      String city = 'THR',
+      String risk = 'Low',
+      String cs = 'Active',
+      String stage = 'Normal',
+      String seg = 'Full-time',
+      String? need,
+      int score = 10,
+      int? last = 1,
+      int? r30 = 10,
+      int? comm = 1000000,
+    }) =>
+        FleetSnapshotSummary(
+          driverId: id,
+          city: city,
+          risk: risk,
+          churnState: cs,
+          activityStage: stage,
+          score: score,
+          daysSinceLastTrip: last,
+          segment: seg,
+          mainNeed: need,
+          ridesLast30d: r30,
+          prevRides30d: r30,
+          commissionMonthly: comm,
+        );
+
+    final fleet = [
+      s(1, city: 'THR', risk: 'High', cs: 'Churned', score: 90, last: 20, r30: 0, comm: 0),
+      s(2, city: 'TAB', risk: 'Medium', cs: 'Approaching-14d', score: 60, last: 10, r30: 25, comm: 1500000, need: 'fuel_cost'),
+      s(3, city: 'THR', risk: 'Low', score: 20, last: 2, r30: 60, comm: 3000000),
+      s(4, city: 'QOM', risk: 'Low', score: 30, last: null, r30: null, comm: null),
+    ];
+
+    test('categorical field filters narrow the list', () {
+      expect(
+        applyFleetFilters(fleet, '', FleetFilters(city: 'THR')).map((s) => s.driverId),
+        [1, 3],
+      );
+      expect(
+        applyFleetFilters(fleet, '', FleetFilters(risk: 'Low')).map((s) => s.driverId),
+        [3, 4],
+      );
+      expect(
+        applyFleetFilters(fleet, '', FleetFilters(mainNeed: 'fuel_cost')).map((s) => s.driverId),
+        [2],
+      );
+    });
+
+    test('advanced filters: score window, idle bucket, floors, has-trip', () {
+      final scored = applyFleetFilters(
+        fleet, '', const FleetFilters(scoreMin: 50, scoreMax: 90),
+      );
+      expect(scored.map((s) => s.driverId), [1, 2]);
+
+      final cooling = applyFleetFilters(
+        fleet, '', const FleetFilters(idleBucket: '7-13'),
+      );
+      expect(cooling.map((s) => s.driverId), [2]);
+
+      final busy = applyFleetFilters(fleet, '', const FleetFilters(minRides: 20));
+      expect(busy.map((s) => s.driverId), [2, 3]);
+
+      final paid = applyFleetFilters(
+        fleet, '', const FleetFilters(minCommission: 1000000),
+      );
+      expect(paid.map((s) => s.driverId), [2, 3]);
+
+      final withTrip = applyFleetFilters(fleet, '', const FleetFilters(onlyWithTrip: true));
+      expect(withTrip.map((s) => s.driverId), [1, 2, 3]);
+    });
+
+    test('free-text query still matches id, city and need', () {
+      expect(applyFleetFilters(fleet, 'tab', FleetFilters.empty).map((s) => s.driverId), [2]);
+      expect(applyFleetFilters(fleet, 'fuel', FleetFilters.empty).map((s) => s.driverId), [2]);
+      expect(applyFleetFilters(fleet, '9', FleetFilters.empty).map((s) => s.driverId), isEmpty);
+    });
+
+    test('sorting respects direction and sinks missing values last', () {
+      final byScore = [...fleet];
+      sortFleetSummaries(byScore, FleetSortKey.riskScore, false);
+      expect(byScore.map((s) => s.driverId), [1, 2, 4, 3]);
+
+      final byIdle = [...fleet];
+      sortFleetSummaries(byIdle, FleetSortKey.daysIdle, false);
+      // Driver 4 has no recorded trip — always last, even descending.
+      expect(byIdle.map((s) => s.driverId), [1, 2, 3, 4]);
+
+      final byCommission = [...fleet];
+      sortFleetSummaries(byCommission, FleetSortKey.commission, true);
+      // 0 is a real value (sorts first); missing (4) sinks last.
+      expect(byCommission.map((s) => s.driverId), [1, 2, 3, 4]);
+    });
+
+    test('activeCount counts constraints; empty filters are neutral', () {
+      expect(FleetFilters.empty.activeCount, 0);
+      expect(FleetFilters.empty.isActive, isFalse);
+      const f = FleetFilters(city: 'THR', minRides: 10, onlyWithTrip: true);
+      expect(f.activeCount, 3);
     });
   });
 }

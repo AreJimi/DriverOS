@@ -309,5 +309,40 @@ class ApiClient {
     });
   }
 
+  // --- Fleet dataset endpoints (/api/fleet) --------------------------------
+
+  /// The fleet dataset API lives next to /api/v1, not under it.
+  String get fleetBaseUrl => baseUrl.replaceAll(RegExp(r'/api/v1/?$'), '');
+
+  /// The fleet catalog: one summary per driver in the imported
+  /// management dataset (GET /api/fleet/snapshots/).
+  Future<List<FleetSnapshotSummary>> fetchFleetSnapshots({int limit = 1000}) async {
+    final response = await _http.get(
+      Uri.parse('$fleetBaseUrl/api/fleet/snapshots/?limit=$limit'),
+      headers: await _headers(),
+    );
+    _throwForStatus(response);
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    final results = decoded is Map<String, dynamic>
+        ? decoded['results']
+        : decoded;
+    return ((results as List<dynamic>?) ?? const [])
+        .map((e) => FleetSnapshotSummary.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// The full dataset document for one driver
+  /// (GET /api/fleet/snapshots/`<driver_id>`/).
+  Future<DriverSnapshot> fetchDriverSnapshot(int driverId) async {
+    final response = await _http.get(
+      Uri.parse('$fleetBaseUrl/api/fleet/snapshots/$driverId/'),
+      headers: await _headers(),
+    );
+    _throwForStatus(response);
+    return DriverSnapshot.fromJson(
+      jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
+    );
+  }
+
   void close() => _http.close();
 }

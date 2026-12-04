@@ -27,6 +27,7 @@ abstract final class Routes {
   static const offers = '/offers';
   static const growth = '/growth';
   static const profile = '/profile';
+  static const fleet = '/fleet';
 }
 
 /// Translates a custom-scheme deep link into an in-app location.
@@ -156,6 +157,11 @@ GoRouter buildRouter(AuthController auth) {
         name: 'profile',
         builder: (context, state) =>
             const DriverOsHomeShell(initialTab: 4, showChrome: false),
+      ),
+      GoRoute(
+        path: Routes.fleet,
+        name: 'fleet',
+        builder: (context, state) => const FleetInsightScreen(),
       ),
     ],
   );

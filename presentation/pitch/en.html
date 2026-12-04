@@ -666,7 +666,6 @@ main{position:relative;z-index:1}
    <div class="sh" style="margin-bottom:10px"><div class="no">03</div><div><div class="mono k scr">// the headline win</div></div></div>
    <div class="swap" id="swap">
     <div class="b1"><div class="bignum r"><span data-to="185">185</span></div><h3>of 291 bonuses paid cost more than that driver's 30-day commission to Snapp.</h3><p>606M Toman paid out against 425M Toman earned. Real data, 1,000 drivers.</p></div>
-    <div class="b2"><div class="bignum g">0</div><h3>losing offers with DriverOS. Every cost is checked against that driver's own monthly profit.</h3><p>Fuel, parts, Carfix, commission waiver or bonus: if it costs more than the driver brings in, it never ships.</p></div>
    </div>
   </div>
   <div><div class="dots" id="dots" aria-label="291 paid incentives, 185 of them loss-making"></div><div class="mono m" style="margin-top:12px"><span class="r">●</span> paid more than the driver earned Snapp &nbsp; <span class="g">●</span> paid off &nbsp; <span class="r">○</span> blocked by the guard</div></div>
@@ -681,13 +680,6 @@ main{position:relative;z-index:1}
    <div class="hp"><div><span class="est">Projection · one assumption</span><div class="big g" style="margin-top:20px">+16.8k</div></div><div><h3>drivers kept per month, ≈ 23B T commission</h3><p>501k at-risk drivers (167 in the sample × 3,000). At-risk drivers who completed an incentive churned 14 points less (35.8% vs 49.8%). Assumption: offers fitted to the pain point lift completion from 26% to 50%.</p></div><div class="ghost">↑</div></div>
    <div class="hp"><div><span class="est">Real data × 3,000 · cut is an assumption</span><div class="big" style="margin-top:20px;color:#8fd3ff">100k</div></div><div><h3>incentive and payout tickets a month</h3><p>401 of 907 support tickets in 12 months (44%) are incentive questions or payout issues; 42% end unresolved or escalated, 6.5 days to resolve. Clear, pre-costed offers target these. At a 50% cut: about 50k fewer tickets a month.</p></div></div>
   </div></div>
- </div>
-</section>
-<section class="scene" id="method" data-form="3" data-name="03 / Sources" style="padding-top:clamp(60px,8vh,90px)">
- <div class="inner">
-  <div class="hlead"><div><div class="mono g scr">// sources and method</div><h2 class="split-w" style="font-size:clamp(28px,3.4vw,56px);margin-top:10px">Where every number comes from</h2></div></div>
-  <p class="m" style="margin-bottom:14px;max-width:110ch">Real = counted in your Excel. Scaled = real figure × 3,000. Assumption = a target the pilot must prove. One month = the 30-day window in the data.</p>
-  <div class="tabw"><table class="mtab"><thead><tr><th>Number</th><th>Source in the Excel</th><th>How it is calculated</th><th>Type</th></tr></thead><tbody><tr><td>Sample → 3M drivers</td><td dir="ltr" style="text-align:start">Your instruction</td><td>1,000 sample drivers × 3,000</td><td><span class="ty sc">Basis</span></td></tr><tr><td>147 churned, 59 near the line</td><td dir="ltr" style="text-align:start">Drivers_Extended · Churn_Status</td><td>Count of drivers</td><td><span class="ty re">Real</span></td></tr><tr><td>48% of churn reasons</td><td dir="ltr" style="text-align:start">Churn_Reasons · Reason</td><td>98 of 206 say "ineffective incentives"</td><td><span class="ty re">Real</span></td></tr><tr><td>4,010B T commission a month</td><td dir="ltr" style="text-align:start">Commission_30d_Toman</td><td>1,336.7M T × 3,000</td><td><span class="ty sc">Scaled</span></td></tr><tr><td>1,819B T incentives a month (45%)</td><td dir="ltr" style="text-align:start">Cost_To_Snapp_Toman</td><td>606.3M T × 3,000</td><td><span class="ty sc">Scaled</span></td></tr><tr><td>185 of 291 offers lost money</td><td dir="ltr" style="text-align:start">Cost_To_Snapp vs Commission_30d</td><td>Count where cost > commission</td><td><span class="ty re">Real</span></td></tr><tr><td>946B T a month avoided</td><td dir="ltr" style="text-align:start">Same two columns</td><td>Σ(cost − commission) on the 185 = 315.2M × 3,000</td><td><span class="ty sc">Scaled</span></td></tr><tr><td>74% to low-risk drivers</td><td dir="ltr" style="text-align:start">Cost_To_Snapp × Churn_Risk_Level</td><td>450.1M of 606.3M T</td><td><span class="ty re">Real</span></td></tr><tr><td>14 points less churn</td><td dir="ltr" style="text-align:start">Incentive_Completed × Churn_Status</td><td>Medium/high risk: 35.8% churned if completed, 49.8% if not (correlation)</td><td><span class="ty re">Real</span></td></tr><tr><td>Completion 26% → 50%</td><td dir="ltr" style="text-align:start">Incentive_Completed; Skip_Reason</td><td>Today 81 of 310 at-risk complete; top skip reason is "target too high". 50% is the pilot target</td><td><span class="ty as">Assumption</span></td></tr><tr><td>+16.8k drivers, +23B T a month</td><td dir="ltr" style="text-align:start">Derived</td><td>501k × (50% − 26%) × 14 pts; × 1.37M T average commission</td><td><span class="ty as">Projection</span></td></tr><tr><td>100k incentive tickets a month</td><td dir="ltr" style="text-align:start">Support_Tickets · Contact_Reason</td><td>401 tickets in 12 months ÷ 12 × 3,000</td><td><span class="ty sc">Scaled</span></td></tr><tr><td>−50% of those tickets</td><td dir="ltr" style="text-align:start">None</td><td>Pilot target, to be measured</td><td><span class="ty as">Assumption</span></td></tr></tbody></table></div>
  </div>
 </section>
 
@@ -1095,7 +1087,7 @@ if(HAS_G){
  const mm=gsap.matchMedia();
  mm.add('(min-width:900px) and (min-height:600px)',()=>{
   ScrollTrigger.create({trigger:'#console',start:'top top',end:'+=210%',pin:true,onUpdate:s=>setStep(Math.min(2,Math.floor(s.progress*3)))});
-  ScrollTrigger.create({trigger:'#impact',start:'top top',end:'+=130%',pin:true,onUpdate:s=>guardOn(s.progress>.45),onEnter:()=>$$('#impact [data-to]').forEach(count)});
+  ScrollTrigger.create({trigger:'#impact',start:'top 30%',once:true,onEnter:()=>$$('#impact [data-to]').forEach(count)});
   const tr=$('#htrack');
   const tw=gsap.to(tr,{x:()=>-(tr.scrollWidth-tr.parentElement.clientWidth),ease:'none',scrollTrigger:{trigger:'#wins',start:'top top',end:()=>'+='+tr.scrollWidth,pin:true,scrub:1,invalidateOnRefresh:true}});
   if(!RM)$$('.hp .big').forEach(b=>gsap.from(b,{scale:.3,rotation:-8,opacity:0,ease:'none',scrollTrigger:{trigger:b.closest('.hp'),containerAnimation:tw,start:'left 95%',end:'left 45%',scrub:true}}));
@@ -1103,7 +1095,7 @@ if(HAS_G){
   ScrollTrigger.create({trigger:'#flow',start:'top top',end:'+=220%',pin:true,onUpdate:s=>setFlow(Math.min(100,s.progress*112))});
  });
  mm.add('(max-width:899px), (max-height:599px)',()=>{
-  ScrollTrigger.create({trigger:'#impact',start:'top 30%',once:true,onEnter:()=>{$$('#impact [data-to]').forEach(count);setTimeout(()=>guardOn(true),2400)}});
+  ScrollTrigger.create({trigger:'#impact',start:'top 30%',once:true,onEnter:()=>{$$('#impact [data-to]').forEach(count)}});
   $('#htrack').style.cssText='flex-direction:column;width:auto';
   ScrollTrigger.create({trigger:'#ai',start:'top 60%',once:true,onEnter:()=>{let i=0;const t=setInterval(()=>{i++;if(i>4)return clearInterval(t);setAI(i)},3500)}});
   ScrollTrigger.create({trigger:'#flow',start:'top 60%',once:true,onEnter:()=>{const o={v:0};gsap.to(o,{v:100,duration:RM?0:5,ease:'none',onUpdate:()=>setFlow(o.v)})}});
@@ -1111,7 +1103,7 @@ if(HAS_G){
  });
  if(!RM){const m=$('#mag');m.addEventListener('pointermove',e=>{const b=m.getBoundingClientRect();gsap.to(m,{x:(e.clientX-b.left-b.width/2)*.35,y:(e.clientY-b.top-b.height/2)*.35,duration:.4})});m.addEventListener('pointerleave',()=>gsap.to(m,{x:0,y:0,duration:.6,ease:'elastic.out(1,.4)'}))}
 }else{
- guardOn(true);setFlow(100);$('#htrack').style.cssText='flex-direction:column;width:auto';
+ setFlow(100);$('#htrack').style.cssText='flex-direction:column;width:auto';
 }
 
 /* presenter keys */

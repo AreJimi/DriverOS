@@ -330,6 +330,7 @@ def select_offer(doc: dict, churn_probability: float,
                     break
                 except Exception as exc:  # noqa: BLE001 - demo must not hang
                     if attempt == 0:
+                        time.sleep(1.5)  # backoff before the single retry
                         continue
                     simulated = True
                     provider_note = (

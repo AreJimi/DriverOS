@@ -54,11 +54,16 @@ matching, and incentive simulation — wired to the live backend:
    the action queue; *Rollback* restores the pre-ML plan and marks the
    backend simulation rolled back. Model versions can be rolled back
    too, which re-activates the older model for scoring.
-5. **LLM offer driver** — select an agent (offline rule engine, Z.ai
+5. **LLM offer driver** — select an agent (offline rule engine, **Snapp
+   AI gateway running `zai/glm-5.3-flash`** from `backend/.env`, Z.ai
    GLM, OpenAI, Anthropic, Gemini), give it one driver's privacy-safe
    brief, and watch it pick an offer. Every answer is re-validated by
-   the business guard and logged; without an API key the local rule
-   engine answers and the response is clearly labelled *simulated*.
+   the business guard and logged **with its token cost** — prompt,
+   completion and total tokens, USD cost and latency appear next to
+   each answer, in the recent-decisions log, and aggregated for
+   simulated campaigns. Without an API key (or if the gateway
+   throttles) the local rule engine answers and the response is
+   clearly labelled *simulated*.
 
 Backend endpoints live under `/api/ml/` (see `backend/mlengine/`):
 `status/`, `train/`, `features/`, `models/`, `models/<id>/rollback/`,

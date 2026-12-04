@@ -30,7 +30,7 @@ from mlengine.services.offers import (
 BANDS = {'high': (0.6, 1.01), 'medium_and_high': (0.35, 1.01), 'all': (0.0, 1.01)}
 
 # Remote LLM calls are capped: a demo cannot wait on 200 network round-trips.
-REMOTE_LLM_CAP = 8
+REMOTE_LLM_CAP = 6
 
 
 def run_simulation(
@@ -102,7 +102,7 @@ def run_simulation(
         candidates.sort(key=lambda pair: -pair[1])
         is_remote = llm_id != 'local-rules'
         llm_docs = candidates if not is_remote else candidates[:REMOTE_LLM_CAP]
-        with ThreadPoolExecutor(max_workers=4) as pool:
+        with ThreadPoolExecutor(max_workers=2) as pool:
             decisions = list(pool.map(
                 lambda pair: llm_agent.select_offer(
                     pair[0], pair[1], llm_id=llm_id, persist=False),

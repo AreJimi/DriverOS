@@ -655,7 +655,7 @@ function mlSimCard(){
     <div><label>Offer picker (LLM driver)</label><select class="mrinp" onchange="dos.mlPol('llm',this.value)">${agents.map(a=>`<option value="${a.id}" ${P.llm===a.id?'selected':''}>${esc(a.label)}${a.available?'':' · no key → falls back'}</option>`).join('')}</select></div>
     <div><label>&nbsp;</label><button class="btn ap" onclick="dos.mlSim()" ${ML.busy?'disabled':''}>${ML.busy?'Simulating…':'▶ Simulate campaign'}</button></div>
    </div>
-   ${P.llm!=='local-rules'?`<p class="cap" style="margin-top:8px">LLM pickers: the offline rule engine prices every driver instantly; a remote LLM answers for the 8 riskiest drivers and falls back to the rule engine (labelled simulated) when no API key is set.</p>`:''}
+   ${P.llm!=='local-rules'?`<p class="cap" style="margin-top:8px">LLM pickers: the offline rule engine prices every driver instantly; a remote LLM answers for the 6 riskiest drivers and falls back to the rule engine (labelled simulated) when no key is set or the gateway throttles.</p>`:''}
    ${!m?'<p class="cap" style="margin-top:8px">Train a model first — the simulator scores drivers with it.</p>':''}
    ${ML.err?`<div class="verdict t-r">✕ ${esc(ML.err)}</div>`:''}
    ${mlSimResults()}${mlSimHistory()}

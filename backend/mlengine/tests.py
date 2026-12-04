@@ -5,7 +5,9 @@ SKILL.md 2.3: synthetic fixtures only in tests) with the compact field
 names the imported dataset uses.
 """
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase
+from rest_framework.test import APITestCase
 
 from fleetdata.models import DriverSnapshot
 from mlengine.models import (
@@ -139,6 +141,56 @@ class LogisticModelTests(TestCase):
         self.assertIn('confusion', metrics)
         curve = logistic.roc_curve(self.test_y, scores)
         self.assertGreaterEqual(len(curve), 2)
+
+
+class FleetOffersEndpointTests(APITestCase):
+    """GET /api/ml/fleet-offers/ — the mobile app's offer search source."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.staff = get_user_model().objects.create_user(
+            username='staffer', password='x', is_staff=True)
+
+    def setUp(self):
+        self.client.force_login(self.staff)
+
+    def _sim(self, version=1):
+        mv = ModelVersion.objects.create(
+            name='test-model', version=version, status='active',
+            predictions=[{'driver_id': 1, 'p': 0.9, 'band': 'High', 'factors': []}],
+        )
+        return SimulationRun.objects.create(
+            label='t', model_version=mv,
+            policy={'target': 'high'},
+            results={'assignments': [
+                {'driver_id': 1, 'p': 0.9, 'offer_id': 'bonus',
+                 'offer_name': 'Reachable-target bonus', 'cost': 52000,
+                 'value': 66000, 'picked_by': 'llm:x'},
+            ]},
+        )
+
+    def test_returns_offers_from_latest_active_simulation(self):
+        self._sim(version=1)
+        self._sim(version=2)  # newer → wins
+        response = self.client.get('/api/ml/fleet-offers/')
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(len(data['offers']), 1)
+        self.assertEqual(data['offers'][0]['driver_id'], 1)
+        self.assertEqual(data['offers'][0]['offer_id'], 'bonus')
+        self.assertIn('picked_by', data['offers'][0])
+
+    def test_empty_when_no_simulation(self):
+        response = self.client.get('/api/ml/fleet-offers/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['offers'], [])
+
+    def test_rolled_back_simulations_are_excluded(self):
+        sim = self._sim()
+        sim.status = 'rolled_back'
+        sim.save(update_fields=['status'])
+        response = self.client.get('/api/ml/fleet-offers/')
+        self.assertEqual(response.json()['offers'], [])
 
 
 class OfferGuardTests(TestCase):

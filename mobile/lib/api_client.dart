@@ -344,5 +344,20 @@ class ApiClient {
     );
   }
 
+  /// ML-chosen offers for the whole fleet from the DriverOS ML engine
+  /// (GET /api/ml/fleet-offers/). Empty when no simulation exists yet.
+  Future<List<MlFleetOffer>> fetchMlFleetOffers() async {
+    final response = await _http.get(
+      Uri.parse('$fleetBaseUrl/api/ml/fleet-offers/'),
+      headers: await _headers(),
+    );
+    _throwForStatus(response);
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes))
+        as Map<String, dynamic>;
+    return ((decoded['offers'] as List<dynamic>?) ?? const [])
+        .map((e) => MlFleetOffer.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
   void close() => _http.close();
 }

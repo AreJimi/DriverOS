@@ -208,6 +208,9 @@ select{background:var(--card2);border:1px solid var(--line);border-radius:10px;p
 .push p{font-size:12px;color:var(--ink2);margin:4px 0 10px}
 .push .cta{background:var(--g);color:#fff;border-radius:9px;padding:9px;text-align:center;font-weight:700;font-size:13px}
 .opl{font-size:11px;font-weight:700;color:var(--ink);background:var(--card2);border-radius:7px;padding:4px 8px;display:inline-block;margin:4px 0 8px}
+.mobgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;margin-top:12px}
+.mobpush{cursor:pointer}
+.mobpush:hover{border-color:var(--g)}
 .mlsteps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:0 0 14px}
 .mlstep{display:flex;gap:9px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
 .mlstep b{width:26px;height:26px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--card2);color:var(--ink2);font-size:12px}
@@ -230,6 +233,7 @@ select{background:var(--card2);border:1px solid var(--line);border-radius:10px;p
   <a href="#drivers" data-v="drivers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M16 4a4 4 0 010 8M22 21c0-3-1.5-5-4-6"/></svg>Drivers</a>
   <a href="#offers" data-v="offers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Offers</a>
   <a href="#ml" data-v="ml"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a3 3 0 013 3c0 1-.5 1.9-1.2 2.4L15 12h3l3 8H3l3-8h3l1.2-3.6A3 3 0 0112 3z"/></svg>ML Engine</a>
+  <a href="#mobile" data-v="mobile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>Mobile</a>
   <div class="sp"></div>
   <button class="theme" id="theme" aria-label="Switch light or dark">◐</button>
 </nav>
@@ -253,7 +257,7 @@ select{background:var(--card2);border:1px solid var(--line);border-radius:10px;p
 //const API_BASE=window.DRIVEROS_API_BASE||((location.protocol==='http:'||location.protocol==='https:')?location.origin:'http://localhost:8000');
 const API_BASE="http://localhost:8000";
 const API_URL=API_BASE.replace(/\/$/,'')+'/api/fleet/snapshots/?limit=2000&full=1';
-const UI_BUILD='ML7 · 2026-12-04 · approved offers, agent phone preview, campaign push';
+const UI_BUILD='ML9 · 2026-12-04 · searchable Mobile view + queue approvals update the app in place';
 console.log('%c DriverOS UI build: '+UI_BUILD,'background:#21c55d;color:#0b0f14;padding:2px 6px;border-radius:4px');
 </script>
 <script>
@@ -330,8 +334,7 @@ async function decide(id,status){
   }
   const rec={driver:d.id,offer:o.f.name,offerId:o.f.id,cost:o.cost,value:o.value,guard:o.ok,status,at:Date.now(),by:me||'local'};
   decisions[d.id]=rec;saveLocal();
-  if(status==='approved')flash('Approved “'+o.f.name+'” for driver '+d.id+' — '+T(o.cost)+' T, '+(o.value/Math.max(o.cost,1)).toFixed(1)+'× expected return');
-  if(view==='queue'&&!location.hash.startsWith('#driver-')){const nx=nextOpen(d.id);if(nx)sel=String(nx.id)}
+  if(status==='approved')flash('Approved “'+o.f.name+'” for driver '+d.id+' — '+T(o.cost)+' T, '+(o.value/Math.max(o.cost,1)).toFixed(1)+'× expected return. The app preview below now shows it.');
   render();
   if(db){try{await db.collection('decisions').doc(String(d.id)).set(rec)}catch(e){}}
 }
@@ -652,7 +655,7 @@ function offers(){
 const ML_API=p=>API_BASE.replace(/\/$/,'')+'/api/ml'+p;
 async function mlGet(p){const r=await fetch(ML_API(p),{headers:{'Accept':'application/json'}});if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
 async function mlPost(p,body){const r=await fetch(ML_API(p),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||('HTTP '+r.status));return d}
-let ML={status:null,models:null,sims:[],lastSim:null,dec:null,busy:false,err:'',
+let ML={status:null,models:null,sims:[],lastSim:null,dec:null,busy:false,err:'',agents:[],
   policy:{target:'medium_and_high',p_threshold:0.35,budget_cap:0,llm:'local-rules'},
   agentId:'snapp-glm',agentDriver:'',
   applied:null,snapshot:null,mlm:{}};
@@ -713,7 +716,7 @@ function mlSimCard(){
   const P=ML.policy,sims=ML.sims,applied=ML.applied&&sims.find(x=>x.id===ML.applied.simId);
   const activeSims=sims.filter(x=>x.status!=='rolled_back');
   const targets=[['high','High risk only (p ≥ 0.6)'],['medium_and_high','Medium + high (p ≥ 0.35)'],['all','All active drivers'],['custom','Custom threshold']];
-  const agents=(ML.agents.length?ML.agents:[{id:'local-rules',label:'Rule engine (offline)',available:true}]);
+  const agents=((ML.agents&&ML.agents.length)?ML.agents:[{id:'local-rules',label:'Rule engine (offline)',available:true}]);
   const m=ML.models&&ML.models.active;
   return `<div class="card"><div class="ch"><h2>Campaign simulator</h2><p>what-if: spend the incentive budget the way the model says, priced by the same business guard</p></div>
    <div class="mrow">
@@ -765,7 +768,7 @@ function mlSimHistory(){
 }
 /* --- agent card --- */
 function mlAgentCard(){
-  const agents=(ML.agents.length?ML.agents:[{id:'local-rules',label:'Rule engine (offline)',available:true}]);
+  const agents=((ML.agents&&ML.agents.length)?ML.agents:[{id:'local-rules',label:'Rule engine (offline)',available:true}]);
   const cur=agents.some(a=>a.id===ML.agentId)?ML.agentId:'local-rules';
   const risky=D.filter(d=>d.st==='Active'&&ML.mlm[d.id]).sort((a,b)=>ML.mlm[b.id].p-ML.mlm[a.id].p).slice(0,25);
   if(!ML.agentDriver&&risky[0])ML.agentDriver=String(risky[0].id);
@@ -830,8 +833,53 @@ function ml(){
    ${mlVersions()}
   </div>`;
 }
+/* ---------------- MOBILE (searchable app feed) ---------------- */
+/* One place that shows every offer the ops team or the ML engine has
+   queued, approved or sent, styled as the Snapp Driver app would show
+   it, with search across id, city, segment, offer and status. */
+let MOB={q:'',f:'All'};
+function mobRows(){
+  const q=MOB.q.trim().toLowerCase(),rows=[];
+  for(const d of D){
+    const dec=decisions[d.id],a=mlAssign(d.id);
+    let src=null;
+    if(dec){src={st:dec.status,offer:dec.offer,offerId:dec.offerId,cost:dec.cost,value:dec.value,who:dec.status==='approved'?'Approved in ops':'Declined in ops',p:ML.mlm[d.id]?ML.mlm[d.id].p:null}}
+    else if(a){src={st:'campaign',offer:a.offer_name,offerId:a.offer_id,cost:a.cost,value:a.value,who:'ML campaign #'+ML.applied.simId,p:a.p}}
+    else if(ML.dec&&ML.dec.ok&&String(ML.dec.driver_id)===String(d.id)){src={st:'draft',offer:ML.dec.offer.name,offerId:ML.dec.offer.id,cost:ML.dec.offer.cost,value:ML.dec.offer.value,who:'AI agent pick · '+ML.dec.llm.label,p:ML.mlm[d.id]?ML.mlm[d.id].p:null}}
+    else if(picked[d.id]&&d.best&&picked[d.id]!==d.best.f.id){const q2=d.offers.find(x=>x.f.id===picked[d.id]);if(q2)src={st:'draft',offer:q2.f.name,offerId:q2.f.id,cost:q2.cost,value:q2.value,who:'Queued by ops',p:ML.mlm[d.id]?ML.mlm[d.id].p:null}}
+    if(!src)continue;
+    if(MOB.f!=='All'&&MOB.f.toLowerCase()!==src.st&&!(MOB.f==='Drafts'&&src.st==='draft'))continue;
+    if(q&&!(String(d.id)+' '+d.city+' '+d.seg+' '+src.offer+' '+src.st+' '+src.who).toLowerCase().includes(q))continue;
+    rows.push({d,src});
+  }
+  return rows;
+}
+function mobCard(r){
+  const {d,src}=r,f=OFFERS.find(x=>x.id===src.offerId);
+  const headline=f?f.card(d):src.offer;
+  const badge=src.st==='approved'?'<span class="badge ok">approved</span>'
+    :src.st==='campaign'?'<span class="badge ok">campaign</span>'
+    :src.st==='declined'?'<span class="badge no">declined</span>'
+    :'<span class="badge sim">draft</span>';
+  return `<div class="push mobpush" onclick="location.hash='driver-${d.id}'">
+   <div class="ph2"><b>Snapp Driver</b><span class="cap">${esc(src.who)}</span></div>
+   <div class="pt">${esc(headline)}</div>
+   <div class="opl">${esc(src.offer)} · ${T(src.cost)} Toman incentive</div>
+   <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${badge} <a class="idl" href="#driver-${d.id}" onclick="event.stopPropagation()">${d.id}</a> <span class="cap">${esc(d.city)} · ${esc(lab(d.seg))}</span>${src.p!=null?`<span class="cap">· p=${(src.p*100).toFixed(0)}%</span>`:''}<span class="cap">· exp. value ${T(src.value)} T</span></div>
+  </div>`;
+}
+function mobile(){
+  const rows=mobRows(),n=st=>rows.filter(r=>r.src.st===st).length;
+  return `<div class="hero"><h1>Mobile — what drivers see</h1><p>Every offer the queue, the ML engine or an AI agent has queued, approved or sent, shown exactly as the Snapp Driver app would render it. Search by driver id, city, segment, offer name or status; click a card to open the driver.</p></div>
+  <div class="card"><div class="filters">
+   <input class="mrinp mobq" style="flex:1;min-width:230px" placeholder="Search: driver id, city, segment, offer, status…" value="${esc(MOB.q)}" oninput="dos.mobSearch(this.value)">
+   <div class="chips">${['All','Approved','Campaign','Drafts','Declined'].map(f=>`<button class="chip ${MOB.f===f?'on':''}" onclick="dos.mobFilter('${f}')">${f}</button>`).join('')}</div>
+   <span class="cap">${fmt(rows.length)} shown · ${fmt(n('approved'))} approved · ${fmt(n('campaign'))} campaign · ${fmt(n('draft'))} drafts · ${fmt(n('declined'))} declined</span></div>
+   <div class="mobgrid">${rows.map(mobCard).join('')||'<p class="empty" style="padding:14px">No offers match. Approve offers in the Action Queue or apply an ML campaign — they appear here instantly.</p>'}</div>
+  </div>`;
+}
 /* ---------------- render ---------------- */
-const VIEWS={command,queue,drivers,offers,ml};
+const VIEWS={command,queue,drivers,offers,ml,mobile};
 function render(){
   if(!D.length)return;
   try{
@@ -878,6 +926,8 @@ window.dos={decide,undo,
   phoneView:id=>{PHONE_MODE='ml';location.hash='driver-'+id},
   mlFocus:id=>{ML.agentDriver=String(id);location.hash='ml';setTimeout(()=>{const s=$('#ml-driver');if(s)s.value=String(id)},80)},
   mlPol:(k,v)=>{ML.policy[k]=v;mlSave();if(k==='llm')ML.dec=null;rr()},
+  mobSearch:v=>{MOB.q=v;rr();const el=document.querySelector('.mobq');if(el){el.focus();const L=el.value.length;try{el.setSelectionRange(L,L)}catch(e){}}},
+  mobFilter:f=>{MOB.f=f;rr()},
   mlAgentChange:()=>{ML.dec=null;rr()},
   fil:f=>{fil=f;rr()},sort:v=>{qSort=v;rr()},
   sel:id=>{sel=String(id);rr()},

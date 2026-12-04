@@ -120,9 +120,10 @@ class FleetFilters {
   }
 }
 
-/// Free-text search: matches driver id, city, risk, churn state, segment
-/// and main need (all case-insensitive).
-bool fleetMatchesQuery(FleetSnapshotSummary s, String query) {
+/// Free-text search: matches driver id, city, risk, churn state, segment,
+/// main need and the driver's ML-chosen offer name (all case-insensitive).
+bool fleetMatchesQuery(FleetSnapshotSummary s, String query,
+    {String? mlOfferName}) {
   final q = query.trim().toLowerCase();
   if (q.isEmpty) return true;
   return s.driverId.toString().contains(q) ||
@@ -130,7 +131,8 @@ bool fleetMatchesQuery(FleetSnapshotSummary s, String query) {
       s.risk.toLowerCase().contains(q) ||
       s.churnState.toLowerCase().contains(q) ||
       s.segment.toLowerCase().contains(q) ||
-      (s.mainNeed ?? '').toLowerCase().contains(q);
+      (s.mainNeed ?? '').toLowerCase().contains(q) ||
+      (mlOfferName ?? '').toLowerCase().contains(q);
 }
 
 bool _matchesFilters(FleetSnapshotSummary s, FleetFilters f) {
@@ -159,13 +161,23 @@ bool _matchesFilters(FleetSnapshotSummary s, FleetFilters f) {
 }
 
 /// Filter [source] by [query] and [filters]; the input list is untouched.
+///
+/// [mlOffers] maps driverId → the ML-chosen offer name for that driver
+/// (from GET /api/ml/fleet-offers/); when given, the free-text search
+/// also matches offer names.
 List<FleetSnapshotSummary> applyFleetFilters(
   List<FleetSnapshotSummary> source,
   String query,
-  FleetFilters filters,
-) {
+  FleetFilters filters, {
+  Map<int, String>? mlOffers,
+}) {
   return source
-      .where((s) => fleetMatchesQuery(s, query) && _matchesFilters(s, filters))
+      .where((s) => fleetMatchesQuery(
+            s,
+            query,
+            mlOfferName: mlOffers?[s.driverId],
+          ) &&
+          _matchesFilters(s, filters))
       .toList();
 }
 

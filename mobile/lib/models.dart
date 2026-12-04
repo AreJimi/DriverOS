@@ -315,6 +315,41 @@ class ChurnStatus {
 /// One entry per driver in the imported management dataset; the full
 /// per-driver document is fetched separately via [ApiClient.fetchDriverSnapshot]
 /// (GET /api/fleet/snapshots/`<id>`/).
+/// ML-chosen retention offer for one driver, served by the DriverOS
+/// ML engine (GET /api/ml/fleet-offers/) from the latest simulation.
+class MlFleetOffer {
+  final int driverId;
+  final double p;
+  final String offerId;
+  final String offerName;
+  final int cost;
+  final int value;
+  final String pickedBy;
+  final int simId;
+
+  const MlFleetOffer({
+    required this.driverId,
+    required this.p,
+    required this.offerId,
+    required this.offerName,
+    required this.cost,
+    required this.value,
+    required this.pickedBy,
+    required this.simId,
+  });
+
+  factory MlFleetOffer.fromJson(Map<String, dynamic> json) => MlFleetOffer(
+        driverId: (json['driver_id'] as num?)?.toInt() ?? 0,
+        p: (json['p'] as num?)?.toDouble() ?? 0,
+        offerId: json['offer_id'] as String? ?? '',
+        offerName: json['offer_name'] as String? ?? '',
+        cost: (json['cost'] as num?)?.toInt() ?? 0,
+        value: (json['value'] as num?)?.toInt() ?? 0,
+        pickedBy: json['picked_by'] as String? ?? 'rule',
+        simId: (json['sim_id'] as num?)?.toInt() ?? 0,
+      );
+}
+
 class FleetSnapshotSummary {
   final int driverId;
   final String city;

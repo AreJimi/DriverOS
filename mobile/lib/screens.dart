@@ -1937,6 +1937,12 @@ class _FleetInsightScreenState extends State<FleetInsightScreen> {
   ApiClient? _api;
   Future<List<FleetSnapshotSummary>>? _future;
 
+  /// ML-chosen offers (GET /api/ml/fleet-offers/), keyed by driver id.
+  /// Loaded next to the fleet snapshots; search matches offer names and
+  /// matching drivers show an AI-offer badge.
+  Future<List<MlFleetOffer>>? _mlFuture;
+  Map<int, MlFleetOffer> _mlByDriver = const {};
+
   /// Last non-null result of [_future], so the filter/sort buttons can
   /// open their sheets with the full option set even mid-rebuild.
   List<FleetSnapshotSummary>? _futureData;
@@ -1951,6 +1957,15 @@ class _FleetInsightScreenState extends State<FleetInsightScreen> {
     super.didChangeDependencies();
     _api ??= DriverOsScope.apiOf(context);
     _future ??= _api!.fetchFleetSnapshots();
+    _mlFuture ??= _api!.fetchMlFleetOffers();
+    _mlFuture!.then((offers) {
+      if (!mounted) return;
+      setState(() => _mlByDriver = {
+            for (final o in offers) o.driverId: o,
+          });
+    }).catchError((_) {
+      // ML offers are optional: the fleet list works without them.
+    });
   }
 
   void _reload() {
@@ -1958,7 +1973,10 @@ class _FleetInsightScreenState extends State<FleetInsightScreen> {
   }
 
   List<FleetSnapshotSummary> _prepare(List<FleetSnapshotSummary> all) {
-    final out = applyFleetFilters(all, _query, _filters);
+    final mlNames = {
+      for (final entry in _mlByDriver.entries) entry.key: entry.value.offerName,
+    };
+    final out = applyFleetFilters(all, _query, _filters, mlOffers: mlNames);
     sortFleetSummaries(out, _sortKey, _sortAsc);
     return out;
   }
@@ -2127,6 +2145,7 @@ class _FleetInsightScreenState extends State<FleetInsightScreen> {
                           filters: _filters,
                           sortKey: _sortKey,
                           sortAsc: _sortAsc,
+                          mlByDriver: _mlByDriver,
                           onClearFilters: () =>
                               setState(() => _filters = FleetFilters.empty),
                           onRemoveFilter: _removeFilter,
@@ -2150,6 +2169,7 @@ class _FleetResult extends StatelessWidget {
   final FleetFilters filters;
   final FleetSortKey sortKey;
   final bool sortAsc;
+  final Map<int, MlFleetOffer> mlByDriver;
   final VoidCallback onClearFilters;
   final ValueChanged<String> onRemoveFilter;
   final VoidCallback onOpenSort;
@@ -2160,6 +2180,7 @@ class _FleetResult extends StatelessWidget {
     required this.filters,
     required this.sortKey,
     required this.sortAsc,
+    this.mlByDriver = const {},
     required this.onClearFilters,
     required this.onRemoveFilter,
     required this.onOpenSort,
@@ -2190,7 +2211,7 @@ class _FleetResult extends StatelessWidget {
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
           ),
-          Expanded(child: _FleetList(data: filtered)),
+          Expanded(child: _FleetList(data: filtered, mlByDriver: mlByDriver)),
         ],
       ),
     );
@@ -2277,7 +2298,8 @@ class _FleetResult extends StatelessWidget {
 
 class _FleetList extends StatelessWidget {
   final List<FleetSnapshotSummary> data;
-  const _FleetList({required this.data});
+  final Map<int, MlFleetOffer> mlByDriver;
+  const _FleetList({required this.data, this.mlByDriver = const {}});
 
   @override
   Widget build(BuildContext context) {
@@ -2288,6 +2310,7 @@ class _FleetList extends StatelessWidget {
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final s = data[index];
+        final ml = mlByDriver[s.driverId];
         return Card(
           margin: EdgeInsets.zero,
           child: ListTile(
@@ -2301,19 +2324,39 @@ class _FleetList extends StatelessWidget {
               '${_fleetChurnLabel(s.churnState)} · '
               '${s.daysSinceLastTrip != null ? '${faNum(s.daysSinceLastTrip!)} روز بی‌سفر' : 'بدون سفر ثبت‌شده'}'
               ' · ${faNum(s.score)} امتیاز ریسک'
-              '${s.mainNeed != null ? ' · نیاز: ${_fleetNeedLabel(s.mainNeed!)}' : ''}',
+              '${s.mainNeed != null ? ' · نیاز: ${_fleetNeedLabel(s.mainNeed!)}' : ''}'
+              '${ml != null ? ' · پیشنهاد AI: ${ml.offerName} (${faNum(ml.cost)} ت)' : ''}',
             ),
-            trailing: Chip(
-              label: Text(
-                _fleetRiskLabel(s.risk),
-                style: TextStyle(
-                  color: _fleetRiskColor(s.risk),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+            trailing: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Chip(
+                  label: Text(
+                    _fleetRiskLabel(s.risk),
+                    style: TextStyle(
+                      color: _fleetRiskColor(s.risk),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  backgroundColor: _fleetRiskColor(s.risk).withAlpha(26),
+                  visualDensity: VisualDensity.compact,
                 ),
-              ),
-              backgroundColor: _fleetRiskColor(s.risk).withAlpha(26),
-              visualDensity: VisualDensity.compact,
+                if (ml != null)
+                  Chip(
+                    label: Text(
+                      'پیشنهاد AI · ${(ml.p * 100).round()}٪',
+                      style: const TextStyle(
+                        color: SnappColors.green,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    backgroundColor: SnappColors.green.withAlpha(26),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
             ),
           ),
         );

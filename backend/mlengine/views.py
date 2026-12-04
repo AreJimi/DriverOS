@@ -255,6 +255,47 @@ class SimulationListView(ListAPIView):
         })
 
 
+class FleetOffersView(APIView):
+    """GET /api/ml/fleet-offers/ — the ML-chosen offer for every driver.
+
+    Reads the latest non-rolled-back simulation so mobile clients (the
+    Flutter driver app) can search and display offers against the live
+    database without scraping the dashboard.
+    """
+
+    permission_classes = [PublicInDebugOrStaff]
+
+    def get(self, request, *args, **kwargs):
+        sim = SimulationRun.objects.exclude(status='rolled_back') \
+            .order_by('-created_at').first()
+        if not sim:
+            return Response({
+                'sim_id': None,
+                'model_version': None,
+                'generated_at': None,
+                'offers': [],
+            })
+        offers = [
+            {
+                'driver_id': a['driver_id'],
+                'p': a['p'],
+                'offer_id': a['offer_id'],
+                'offer_name': a['offer_name'],
+                'cost': a['cost'],
+                'value': a['value'],
+                'picked_by': a.get('picked_by', 'rule'),
+                'sim_id': sim.pk,
+            }
+            for a in (sim.results or {}).get('assignments', [])
+        ]
+        return Response({
+            'sim_id': sim.pk,
+            'model_version': sim.model_version_id,
+            'generated_at': sim.created_at,
+            'offers': offers,
+        })
+
+
 class SimulationDetailView(APIView):
     """GET /api/ml/simulations/<id>/ — one run including its assignments."""
 

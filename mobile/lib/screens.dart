@@ -18,6 +18,7 @@ import 'app_router.dart';
 import 'app_scope.dart';
 import 'fleet_query.dart';
 import 'models.dart';
+import 'staff_query.dart';
 import 'theme.dart';
 import 'ui_state.dart';
 
@@ -374,6 +375,36 @@ class _SuperappHandoffScreenState extends State<SuperappHandoffScreen> {
 // Staff: driver inspection picker
 // ---------------------------------------------------------------------------
 
+/// Persian labels for account statuses in the staff picker.
+const Map<String, String> _staffAccountFa = {
+  'pending': 'در انتظار فعال‌سازی',
+  'active': 'فعال',
+  'suspended': 'معلق',
+  'deactivated': 'غیرفعال‌شده',
+};
+
+/// Persian labels for activity statuses in the staff picker.
+const Map<String, String> _staffActivityFa = {
+  'active': 'فعال',
+  'declining': 'در حال افت',
+  'inactive': 'غیرفعال',
+  'churned': 'رکود',
+  'reactivated': 'بازگشته',
+};
+
+/// Persian labels for data sources in the staff picker.
+const Map<String, String> _staffSourceFa = {
+  'dataset': 'داده مدیریت',
+  'demo': 'دمو',
+};
+
+String _staffSortLabel(StaffSortKey k) => switch (k) {
+      StaffSortKey.driverRef => 'کد راننده',
+      StaffSortKey.city => 'شهر',
+      StaffSortKey.accountStatus => 'وضعیت حساب',
+      StaffSortKey.activityStatus => 'وضعیت فعالیت',
+    };
+
 /// Staff-only screen: pick the driver to inspect.
 ///
 /// Staff sessions cannot load driver-facing data until a driver is
@@ -392,6 +423,14 @@ class _StaffDriverPickerScreenState extends State<StaffDriverPickerScreen> {
   String _query = '';
   Future<List<StaffDriver>>? _future;
 
+  /// Last non-null result of [_future], so the filter/sort buttons can
+  /// open their sheets with the full option set.
+  List<StaffDriver>? _futureData;
+
+  StaffFilters _filters = StaffFilters.empty;
+  StaffSortKey _sortKey = StaffSortKey.driverRef;
+  bool _sortAsc = true;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -406,6 +445,89 @@ class _StaffDriverPickerScreenState extends State<StaffDriverPickerScreen> {
     });
   }
 
+  void _removeFilter(String key) {
+    setState(() {
+      switch (key) {
+        case 'city':
+          _filters = _filters.copyWith(city: null);
+        case 'accountStatus':
+          _filters = _filters.copyWith(accountStatus: null);
+        case 'activityStatus':
+          _filters = _filters.copyWith(activityStatus: null);
+        case 'source':
+          _filters = _filters.copyWith(source: null);
+        case 'onlyWithLogin':
+          _filters = _filters.copyWith(onlyWithLogin: false);
+      }
+    });
+  }
+
+  /// Filter sheet: edits a draft, applies on «اعمال».
+  Future<void> _openFilters(List<StaffDriver> all) async {
+    var draft = _filters;
+    final result = await showModalBottomSheet<StaffFilters>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) => _StaffFilterSheet(
+          all: all,
+          draft: draft,
+          onChanged: (f) => setSheetState(() => draft = f),
+          onReset: () => setSheetState(() => draft = StaffFilters.empty),
+          onApply: () => Navigator.of(sheetContext).pop(draft),
+        ),
+      ),
+    );
+    if (result != null) setState(() => _filters = result);
+  }
+
+  /// Sort sheet: tapping an option applies it and closes.
+  void _openSort() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text('ترتیب بر اساس',
+                        style: Theme.of(context).textTheme.titleMedium),
+                  ),
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      setState(() => _sortAsc = !_sortAsc);
+                    },
+                    icon: Icon(
+                        _sortAsc ? Icons.arrow_upward : Icons.arrow_downward),
+                    label: Text(_sortAsc ? 'صعودی' : 'نزولی'),
+                  ),
+                ],
+              ),
+            ),
+            for (final key in StaffSortKey.values)
+              ListTile(
+                title: Text(_staffSortLabel(key)),
+                trailing: key == _sortKey
+                    ? const Icon(Icons.check, color: SnappColors.green)
+                    : null,
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  setState(() => _sortKey = key);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -414,13 +536,39 @@ class _StaffDriverPickerScreenState extends State<StaffDriverPickerScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: TextField(
-              onChanged: (v) => setState(() => _query = v.trim()),
-              decoration: const InputDecoration(
-                labelText: 'جستجو بر اساس کد راننده یا شهر',
-                prefixIcon: Icon(Icons.search),
-                border: OutlineInputBorder(),
-              ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    onChanged: (v) => setState(() => _query = v.trim()),
+                    decoration: const InputDecoration(
+                      labelText: 'جستجو بر اساس کد راننده یا شهر',
+                      prefixIcon: Icon(Icons.search),
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  tooltip: 'فیلترها',
+                  onPressed: () {
+                    final all = _futureData;
+                    if (all != null) _openFilters(all);
+                  },
+                  icon: Badge(
+                    isLabelVisible: _filters.activeCount > 0,
+                    label: Text(faNum(_filters.activeCount)),
+                    child: const Icon(Icons.filter_list),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                IconButton.filledTonal(
+                  tooltip: 'ترتیب',
+                  onPressed: _openSort,
+                  icon: const Icon(Icons.sort),
+                ),
+              ],
             ),
           ),
           Expanded(
@@ -431,23 +579,18 @@ class _StaffDriverPickerScreenState extends State<StaffDriverPickerScreen> {
                     ? LoadState.loading
                     : snapshot.hasError
                         ? LoadState.error
-                        : (snapshot.data?.isEmpty ?? true)
-                            ? LoadState.empty
-                            : LoadState.ready;
+                        : LoadState.ready;
+                final all = snapshot.data;
+                if (all != null) _futureData = all;
                 return StateView(
                   state: state,
                   emptyLabel: 'راننده‌ای پیدا نشد.',
                   errorLabel: messageForError(snapshot.error ??
                       const ApiException(ApiErrorKind.unknown, '')),
                   onRetry: _reload,
-                  content: _DriverList(
-                    drivers: snapshot.data ?? const [],
-                    query: _query,
-                    onSelect: (ref) {
-                      DriverOsScope.authOf(context).setInspectedDriver(ref);
-                      context.go(Routes.home);
-                    },
-                  ),
+                  content: all != null
+                      ? _directoryBody(context, all)
+                      : null,
                 );
               },
             ),
@@ -456,32 +599,126 @@ class _StaffDriverPickerScreenState extends State<StaffDriverPickerScreen> {
       ),
     );
   }
+
+  Widget _directoryBody(BuildContext context, List<StaffDriver> all) {
+    final theme = Theme.of(context);
+    final filtered = applyStaffFilters(all, _query, _filters);
+    sortStaffDrivers(filtered, _sortKey, _sortAsc);
+    final chips = _activeChips();
+    Widget content;
+    if (filtered.isEmpty) {
+      content = Center(
+        child: Text(
+          _query.isEmpty || chips.isNotEmpty
+              ? 'نتیجه‌ای پیدا نشد.'
+              : 'راننده‌ای پیدا نشد.',
+          style: theme.textTheme.bodyMedium,
+        ),
+      );
+    } else {
+      content = Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                '${faNum(filtered.length)} راننده از ${faNum(all.length)}',
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ),
+          ),
+          Expanded(
+            child: _DriverList(
+              drivers: filtered,
+              onSelect: (ref) {
+                DriverOsScope.authOf(context).setInspectedDriver(ref);
+                context.go(Routes.home);
+              },
+            ),
+          ),
+        ],
+      );
+    }
+    if (chips.isEmpty) return content;
+    return Column(
+      children: [
+        SizedBox(
+          height: 44,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            reverse: true,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(children: chips),
+          ),
+        ),
+        Expanded(child: content),
+      ],
+    );
+  }
+
+  List<Widget> _activeChips() {
+    final out = <Widget>[];
+    void chip(String key, String label) {
+      out.add(InputChip(
+        label: Text(label),
+        visualDensity: VisualDensity.compact,
+        onDeleted: () => _removeFilter(key),
+      ));
+    }
+
+    if (_filters.city != null) chip('city', 'شهر: ${_filters.city!}');
+    if (_filters.accountStatus != null) {
+      chip('accountStatus',
+          'حساب: ${_staffAccountFa[_filters.accountStatus!] ?? _filters.accountStatus!}');
+    }
+    if (_filters.activityStatus != null) {
+      chip('activityStatus',
+          'فعالیت: ${_staffActivityFa[_filters.activityStatus!] ?? _filters.activityStatus!}');
+    }
+    if (_filters.source != null) {
+      chip('source',
+          'منبع: ${_staffSourceFa[_filters.source!] ?? _filters.source!}');
+    }
+    if (_filters.onlyWithLogin) chip('onlyWithLogin', 'فقط دارای ورود');
+    if (out.isEmpty) return out;
+    out.insert(
+      0,
+      InputChip(
+        avatar: Icon(
+          _sortAsc ? Icons.arrow_upward : Icons.arrow_downward,
+          size: 18,
+        ),
+        label: Text('ترتیب: ${_staffSortLabel(_sortKey)}'),
+        visualDensity: VisualDensity.compact,
+        onPressed: _openSort,
+      ),
+    );
+    out.add(InputChip(
+      label: const Text('پاک کردن همه'),
+      visualDensity: VisualDensity.compact,
+      onPressed: () => setState(() => _filters = StaffFilters.empty),
+    ));
+    return out;
+  }
 }
 
 class _DriverList extends StatelessWidget {
   final List<StaffDriver> drivers;
-  final String query;
   final ValueChanged<String> onSelect;
 
   const _DriverList({
     required this.drivers,
-    required this.query,
     required this.onSelect,
   });
 
   @override
   Widget build(BuildContext context) {
-    final q = query.toLowerCase();
-    final filtered = drivers
-        .where((d) =>
-            q.isEmpty ||
-            d.driverRef.toLowerCase().contains(q) ||
-            d.city.toLowerCase().contains(q))
-        .toList();
-    if (filtered.isEmpty) {
+    if (drivers.isEmpty) {
       return Center(
         child: Text(
-          'راننده‌ای مطابق «$query» پیدا نشد.',
+          'راننده‌ای مطابق جست‌وجو پیدا نشد.',
           style: Theme.of(context).textTheme.bodyMedium,
         ),
       );
@@ -489,7 +726,7 @@ class _DriverList extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        for (final driver in filtered)
+        for (final driver in drivers)
           Card(
             child: ListTile(
               leading: const Icon(Icons.person_search_outlined),
@@ -503,6 +740,139 @@ class _DriverList extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 1. Home / daily overview
+// ---------------------------------------------------------------------------
+/// Bottom sheet for the staff directory: field filters + login/source
+/// advanced filters. Edits a [StaffFilters] draft; nothing is committed
+/// until «اعمال».
+class _StaffFilterSheet extends StatelessWidget {
+  final List<StaffDriver> all;
+  final StaffFilters draft;
+  final ValueChanged<StaffFilters> onChanged;
+  final VoidCallback onReset;
+  final VoidCallback onApply;
+
+  const _StaffFilterSheet({
+    required this.all,
+    required this.draft,
+    required this.onChanged,
+    required this.onReset,
+    required this.onApply,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cities = all.map((d) => d.city).where((c) => c.isNotEmpty).toSet().toList()..sort();
+    const accountStatuses = ['active', 'pending', 'suspended', 'deactivated'];
+    const activityStatuses = [
+      'active', 'declining', 'inactive', 'churned', 'reactivated',
+    ];
+    const sources = ['dataset', 'demo'];
+
+    Widget section(String title, Widget child) => Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: theme.textTheme.titleSmall),
+              const SizedBox(height: 8),
+              child,
+            ],
+          ),
+        );
+
+    Widget chips(
+      List<String> options,
+      String? selected,
+      ValueChanged<String?> onPick,
+      String Function(String) label,
+    ) =>
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            ChoiceChip(
+              label: const Text('همه'),
+              selected: selected == null,
+              onSelected: (_) => onPick(null),
+            ),
+            for (final o in options)
+              ChoiceChip(
+                label: Text(label(o)),
+                selected: selected == o,
+                onSelected: (on) => onPick(on ? o : null),
+              ),
+          ],
+        );
+
+    return SizedBox(
+      height: MediaQuery.of(context).size.height * .75,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text('فیلترها', style: theme.textTheme.titleMedium),
+                ),
+                TextButton(onPressed: onReset, child: const Text('بازنشانی')),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              children: [
+                section('شهر', chips(
+                    cities, draft.city, (v) => onChanged(draft.copyWith(city: v)), (v) => v)),
+                section('وضعیت حساب', chips(accountStatuses, draft.accountStatus,
+                    (v) => onChanged(draft.copyWith(accountStatus: v)), (v) => _staffAccountFa[v] ?? v)),
+                section('وضعیت فعالیت', chips(activityStatuses, draft.activityStatus,
+                    (v) => onChanged(draft.copyWith(activityStatus: v)), (v) => _staffActivityFa[v] ?? v)),
+                section('منبع داده', chips(sources, draft.source,
+                    (v) => onChanged(draft.copyWith(source: v)), (v) => _staffSourceFa[v] ?? v)),
+                section('فیلترهای پیشرفته', SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('فقط راننده‌های دارای ورود'),
+                  subtitle: const Text('راننده‌هایی که حساب کاربری فعال‌شده دارند'),
+                  value: draft.onlyWithLogin,
+                  onChanged: (on) =>
+                      onChanged(draft.copyWith(onlyWithLogin: on)),
+                )),
+              ],
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('بستن'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: onApply,
+                      child: const Text('اعمال'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

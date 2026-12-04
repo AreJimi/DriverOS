@@ -543,7 +543,7 @@ class StaffDriversAPITests(TestCase):
     def _get(self, user=None):
         if user is None:
             return self.client.get('/api/v1/staff/drivers/')
-        token = Token.objects.create(user=user)
+        token, _ = Token.objects.get_or_create(user=user)
         return self.client.get(
             '/api/v1/staff/drivers/', HTTP_AUTHORIZATION=f'Token {token.key}',
         )
@@ -557,6 +557,29 @@ class StaffDriversAPITests(TestCase):
         self.assertEqual(refs, ['D-STAFF-1', 'D-STAFF-2'])
         self.assertEqual(payload['results'][0]['city'], 'Tehran')
         self.assertEqual(payload['results'][0]['account_status'], 'active')
+
+    def test_directory_includes_login_and_source_flags(self):
+        """The picker can filter by linked-login presence and data source."""
+        response = self._get(self.staff)
+        rows = {d['driver_ref']: d for d in response.json()['results']}
+        self.assertTrue(rows['D-STAFF-1']['has_login'])
+        self.assertFalse(rows['D-STAFF-2']['has_login'])
+        self.assertEqual(rows['D-STAFF-1']['source'], 'demo')
+
+        # A dataset-imported shell reports its source.
+        dataset_driver = make_driver(
+            ref='9000099', city='TAB',
+            account_status=AccountStatus.ACTIVE,
+        )
+        dataset_driver.source_ids = {'management_dataset': 9000099}
+        dataset_driver.save(update_fields=['source_ids'])
+        response = self._get(self.staff)
+        row = next(
+            d for d in response.json()['results']
+            if d['driver_ref'] == '9000099'
+        )
+        self.assertEqual(row['source'], 'dataset')
+        self.assertFalse(row['has_login'])
 
     def test_driver_cannot_list(self):
         response = self._get(self.driver_user)

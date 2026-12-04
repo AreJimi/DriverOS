@@ -138,6 +138,15 @@ class StaffDriversView(APIView):
                 'city': driver.city,
                 'account_status': driver.account_status,
                 'activity_status': driver.activity_status,
+                # Picker helpers: whether the driver can actually be
+                # inspected with a linked login, and where the row came
+                # from (the imported management dataset or demo seed).
+                'has_login': driver.user_id is not None,
+                'source': (
+                    'dataset'
+                    if 'management_dataset' in (driver.source_ids or {})
+                    else 'demo'
+                ),
             }
             for driver in drivers
         ]

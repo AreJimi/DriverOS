@@ -12,6 +12,7 @@ import 'package:driveros_app/auth_controller.dart';
 import 'package:driveros_app/fleet_query.dart';
 import 'package:driveros_app/models.dart';
 import 'package:driveros_app/screens.dart';
+import 'package:driveros_app/staff_query.dart';
 import 'package:driveros_app/ui_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -969,6 +970,84 @@ void main() {
       expect(FleetFilters.empty.isActive, isFalse);
       const f = FleetFilters(city: 'THR', minRides: 10, onlyWithTrip: true);
       expect(f.activeCount, 3);
+    });
+  });
+
+  group('Staff query (picker filters and sorting)', () {
+    StaffDriver d(
+      String ref, {
+      String city = 'THR',
+      String account = 'active',
+      String activity = 'active',
+      bool hasLogin = false,
+      String? source = 'dataset',
+    }) =>
+        StaffDriver(
+          driverRef: ref,
+          city: city,
+          accountStatus: account,
+          activityStatus: activity,
+          hasLogin: hasLogin,
+          source: source,
+        );
+
+    final directory = [
+      d('9000001', city: 'QOM', account: 'suspended', activity: 'churned'),
+      d('9000002', city: 'TAB', activity: 'active', hasLogin: true),
+      d('D-DEV-001', city: 'Tehran', source: 'demo', hasLogin: true),
+      d('9000003', city: 'TAB', account: 'pending', activity: 'declining'),
+    ];
+
+    test('categorical field filters narrow the directory', () {
+      expect(
+        applyStaffFilters(directory, '', StaffFilters(city: 'TAB')).map((d) => d.driverRef),
+        ['9000002', '9000003'],
+      );
+      expect(
+        applyStaffFilters(directory, '', StaffFilters(accountStatus: 'active'))
+            .map((d) => d.driverRef),
+        ['9000002', 'D-DEV-001'],
+      );
+      expect(
+        applyStaffFilters(directory, '', StaffFilters(activityStatus: 'churned'))
+            .map((d) => d.driverRef),
+        ['9000001'],
+      );
+      expect(
+        applyStaffFilters(directory, '', StaffFilters(source: 'demo'))
+            .map((d) => d.driverRef),
+        ['D-DEV-001'],
+      );
+    });
+
+    test('advanced filter keeps only drivers with a linked login', () {
+      final withLogin =
+          applyStaffFilters(directory, '', const StaffFilters(onlyWithLogin: true));
+      expect(withLogin.map((d) => d.driverRef), ['9000002', 'D-DEV-001']);
+    });
+
+    test('free-text query matches ref and city', () {
+      expect(applyStaffFilters(directory, 'tab', StaffFilters.empty).map((d) => d.driverRef),
+          ['9000002', '9000003']);
+      expect(applyStaffFilters(directory, 'dev', StaffFilters.empty).map((d) => d.driverRef),
+          ['D-DEV-001']);
+    });
+
+    test('sorting respects direction with stable tie-breaks', () {
+      final byRef = [...directory];
+      sortStaffDrivers(byRef, StaffSortKey.driverRef, false);
+      expect(byRef.map((d) => d.driverRef).first, 'D-DEV-001');
+
+      final byCity = [...directory];
+      sortStaffDrivers(byCity, StaffSortKey.city, true);
+      // QOM, TAB, TAB, Tehran — ties fall back to the ref.
+      expect(byCity.map((d) => d.driverRef), ['9000001', '9000002', '9000003', 'D-DEV-001']);
+    });
+
+    test('activeCount counts constraints; empty filters are neutral', () {
+      expect(StaffFilters.empty.activeCount, 0);
+      const f = StaffFilters(city: 'TAB', onlyWithLogin: true);
+      expect(f.activeCount, 2);
     });
   });
 }

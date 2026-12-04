@@ -245,11 +245,21 @@ class StaffDriver {
   final String accountStatus;
   final String activityStatus;
 
+  /// Whether the driver has a linked login (they can be inspected with
+  /// a real signed-in session end-to-end).
+  final bool hasLogin;
+
+  /// Where the row came from: 'dataset' (imported management dataset)
+  /// or 'demo' (seeded demo data).
+  final String? source;
+
   const StaffDriver({
     required this.driverRef,
     required this.city,
     required this.accountStatus,
     required this.activityStatus,
+    this.hasLogin = false,
+    this.source,
   });
 
   factory StaffDriver.fromJson(Map<String, dynamic> json) => StaffDriver(
@@ -257,6 +267,8 @@ class StaffDriver {
         city: json['city'] as String? ?? '',
         accountStatus: json['account_status'] as String? ?? '',
         activityStatus: json['activity_status'] as String? ?? '',
+        hasLogin: json['has_login'] as bool? ?? false,
+        source: json['source'] as String?,
       );
 }
 

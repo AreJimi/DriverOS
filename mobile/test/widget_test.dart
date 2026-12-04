@@ -981,6 +981,8 @@ void main() {
       String activity = 'active',
       bool hasLogin = false,
       String? source = 'dataset',
+      bool hasIncentive = false,
+      bool hasGrowth = false,
     }) =>
         StaffDriver(
           driverRef: ref,
@@ -989,6 +991,8 @@ void main() {
           activityStatus: activity,
           hasLogin: hasLogin,
           source: source,
+          hasIncentive: hasIncentive,
+          hasGrowth: hasGrowth,
         );
 
     final directory = [
@@ -1024,6 +1028,31 @@ void main() {
       final withLogin =
           applyStaffFilters(directory, '', const StaffFilters(onlyWithLogin: true));
       expect(withLogin.map((d) => d.driverRef), ['9000002', 'D-DEV-001']);
+    });
+
+    test('incentive and growth filters narrow the directory', () {
+      final flagged = [
+        d('9000002', hasIncentive: true, hasGrowth: false),
+        d('9000003', hasIncentive: false, hasGrowth: true),
+        d('D-DEV-001', hasIncentive: true, hasGrowth: true),
+      ];
+      expect(
+        applyStaffFilters(flagged, '', const StaffFilters(hasIncentive: true))
+            .map((d) => d.driverRef),
+        ['9000002', 'D-DEV-001'],
+      );
+      expect(
+        applyStaffFilters(flagged, '', const StaffFilters(hasGrowth: true))
+            .map((d) => d.driverRef),
+        ['9000003', 'D-DEV-001'],
+      );
+      // Combined: both plans.
+      expect(
+        applyStaffFilters(flagged, '',
+                const StaffFilters(hasIncentive: true, hasGrowth: true))
+            .map((d) => d.driverRef),
+        ['D-DEV-001'],
+      );
     });
 
     test('free-text query matches ref and city', () {

@@ -26,12 +26,20 @@ class StaffFilters {
   /// be inspected with a real signed-in session).
   final bool onlyWithLogin;
 
+  /// When true, only drivers with an incentive plan (طرح تشویقی).
+  final bool hasIncentive;
+
+  /// When true, only drivers with a growth plan (برنامه رشد).
+  final bool hasGrowth;
+
   const StaffFilters({
     this.city,
     this.accountStatus,
     this.activityStatus,
     this.source,
     this.onlyWithLogin = false,
+    this.hasIncentive = false,
+    this.hasGrowth = false,
   });
 
   static const StaffFilters empty = StaffFilters();
@@ -47,6 +55,8 @@ class StaffFilters {
     if (activityStatus != null) n++;
     if (source != null) n++;
     if (onlyWithLogin) n++;
+    if (hasIncentive) n++;
+    if (hasGrowth) n++;
     return n;
   }
 
@@ -57,6 +67,8 @@ class StaffFilters {
     String? activityStatus,
     String? source,
     bool? onlyWithLogin,
+    bool? hasIncentive,
+    bool? hasGrowth,
   }) {
     return StaffFilters(
       city: city,
@@ -64,6 +76,8 @@ class StaffFilters {
       activityStatus: activityStatus,
       source: source,
       onlyWithLogin: onlyWithLogin ?? this.onlyWithLogin,
+      hasIncentive: hasIncentive ?? this.hasIncentive,
+      hasGrowth: hasGrowth ?? this.hasGrowth,
     );
   }
 }
@@ -86,6 +100,8 @@ bool _matchesFilters(StaffDriver d, StaffFilters f) {
   }
   if (f.source != null && d.source != f.source) return false;
   if (f.onlyWithLogin && !d.hasLogin) return false;
+  if (f.hasIncentive && !d.hasIncentive) return false;
+  if (f.hasGrowth && !d.hasGrowth) return false;
   return true;
 }
 

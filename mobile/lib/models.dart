@@ -253,6 +253,16 @@ class StaffDriver {
   /// or 'demo' (seeded demo data).
   final String? source;
 
+  /// Whether the driver has an incentive plan (طرح تشویقی).
+  final bool hasIncentive;
+
+  /// Whether the driver has a growth plan (برنامه رشد).
+  final bool hasGrowth;
+
+  /// Driver net earnings over the last 30 days in Toman (from the
+  /// dataset snapshot); null when unavailable.
+  final int? netEarnings30d;
+
   const StaffDriver({
     required this.driverRef,
     required this.city,
@@ -260,6 +270,9 @@ class StaffDriver {
     required this.activityStatus,
     this.hasLogin = false,
     this.source,
+    this.hasIncentive = false,
+    this.hasGrowth = false,
+    this.netEarnings30d,
   });
 
   factory StaffDriver.fromJson(Map<String, dynamic> json) => StaffDriver(
@@ -269,6 +282,9 @@ class StaffDriver {
         activityStatus: json['activity_status'] as String? ?? '',
         hasLogin: json['has_login'] as bool? ?? false,
         source: json['source'] as String?,
+        hasIncentive: json['has_incentive'] as bool? ?? false,
+        hasGrowth: json['has_growth'] as bool? ?? false,
+        netEarnings30d: (json['net_earnings_30d'] as num?)?.toInt(),
       );
 }
 

@@ -39,6 +39,7 @@ from driveros.services import churn as churn_service
 from driveros.services import incentives as incentive_service
 from driveros.services import metrics as metrics_service
 from driveros.services import segments as segment_service
+from fleetdata.models import DriverSnapshot
 from rest_framework.authtoken.models import Token
 
 # --- Synthetic fixture helpers (test-only data) ----------------------------
@@ -580,6 +581,49 @@ class StaffDriversAPITests(TestCase):
         )
         self.assertEqual(row['source'], 'dataset')
         self.assertFalse(row['has_login'])
+
+    def test_directory_incentive_growth_and_earnings(self):
+        """has_incentive / has_growth flags and snapshot net earnings."""
+        incentive = Incentive.objects.create(
+            code='picker-bonus', title='Picker bonus',
+            target_metric='trips', target_value=10,
+            measurement_window_days=7,
+            starts_at=timezone.now(),
+            deadline_at=timezone.now() + dt.timedelta(days=7),
+            expires_at=timezone.now() + dt.timedelta(days=14),
+            eligibility_rule_version='v1',
+        )
+        DriverOffer.objects.create(incentive=incentive, driver=self.driver_a)
+        AIRecommendation.objects.create(
+            driver=self.driver_b,
+            recommendation_type='growth_plan',
+            action='Increase weekly trips',
+            model_version='test',
+        )
+        response = self._get(self.staff)
+        rows = {d['driver_ref']: d for d in response.json()['results']}
+        self.assertTrue(rows['D-STAFF-1']['has_incentive'])
+        self.assertFalse(rows['D-STAFF-1']['has_growth'])
+        self.assertFalse(rows['D-STAFF-2']['has_incentive'])
+        self.assertTrue(rows['D-STAFF-2']['has_growth'])
+        # No snapshot, no relational earnings summary on the directory.
+        self.assertIsNone(rows['D-STAFF-1']['net_earnings_30d'])
+
+        # Dataset shells surface the driver's net earnings (30d, Toman).
+        dataset_driver = make_driver(ref='9000099', city='TAB')
+        dataset_driver.source_ids = {'management_dataset': 9000099}
+        dataset_driver.save(update_fields=['source_ids'])
+        DriverSnapshot.objects.create(
+            driver_id=9000099,
+            data={'id': 9000099, 'net': 4142944},
+            source_file='DriverOS_Full_Dataset.xlsx',
+        )
+        response = self._get(self.staff)
+        row = next(
+            d for d in response.json()['results']
+            if d['driver_ref'] == '9000099'
+        )
+        self.assertEqual(row['net_earnings_30d'], 4142944)
 
     def test_driver_cannot_list(self):
         response = self._get(self.driver_user)

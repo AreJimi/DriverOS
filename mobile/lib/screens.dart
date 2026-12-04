@@ -405,6 +405,35 @@ String _staffSortLabel(StaffSortKey k) => switch (k) {
       StaffSortKey.activityStatus => 'وضعیت فعالیت',
     };
 
+/// Semantic color for account/activity statuses (red = problem,
+/// yellow = watch, green = healthy).
+Color _staffStatusColor(String status) => switch (status) {
+      'active' || 'reactivated' => SnappColors.green,
+      'declining' || 'pending' => const Color(0xFFB98300),
+      'churned' || 'suspended' || 'deactivated' => SnappColors.badge,
+      _ => Colors.grey,
+    };
+
+/// Small colored status dot used on filter chips and list rows.
+Widget _staffDot(String status, {double size = 8}) => Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: _staffStatusColor(status),
+        shape: BoxShape.circle,
+      ),
+    );
+
+/// Dot + text pair used as a chip label.
+Widget _dotLabel(Widget dot, String text) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        dot,
+        const SizedBox(width: 5),
+        Text(text),
+      ],
+    );
+
 /// Staff-only screen: pick the driver to inspect.
 ///
 /// Staff sessions cannot load driver-facing data until a driver is
@@ -458,6 +487,10 @@ class _StaffDriverPickerScreenState extends State<StaffDriverPickerScreen> {
           _filters = _filters.copyWith(source: null);
         case 'onlyWithLogin':
           _filters = _filters.copyWith(onlyWithLogin: false);
+        case 'hasIncentive':
+          _filters = _filters.copyWith(hasIncentive: false);
+        case 'hasGrowth':
+          _filters = _filters.copyWith(hasGrowth: false);
       }
     });
   }
@@ -660,9 +693,11 @@ class _StaffDriverPickerScreenState extends State<StaffDriverPickerScreen> {
 
   List<Widget> _activeChips() {
     final out = <Widget>[];
-    void chip(String key, String label) {
+    void chip(String key, String label, {String? dotStatus}) {
       out.add(InputChip(
-        label: Text(label),
+        label: dotStatus == null
+            ? Text(label)
+            : _dotLabel(_staffDot(dotStatus), label),
         visualDensity: VisualDensity.compact,
         onDeleted: () => _removeFilter(key),
       ));
@@ -671,17 +706,21 @@ class _StaffDriverPickerScreenState extends State<StaffDriverPickerScreen> {
     if (_filters.city != null) chip('city', 'شهر: ${_filters.city!}');
     if (_filters.accountStatus != null) {
       chip('accountStatus',
-          'حساب: ${_staffAccountFa[_filters.accountStatus!] ?? _filters.accountStatus!}');
+          'حساب: ${_staffAccountFa[_filters.accountStatus!] ?? _filters.accountStatus!}',
+          dotStatus: _filters.accountStatus);
     }
     if (_filters.activityStatus != null) {
       chip('activityStatus',
-          'فعالیت: ${_staffActivityFa[_filters.activityStatus!] ?? _filters.activityStatus!}');
+          'فعالیت: ${_staffActivityFa[_filters.activityStatus!] ?? _filters.activityStatus!}',
+          dotStatus: _filters.activityStatus);
     }
     if (_filters.source != null) {
       chip('source',
           'منبع: ${_staffSourceFa[_filters.source!] ?? _filters.source!}');
     }
     if (_filters.onlyWithLogin) chip('onlyWithLogin', 'فقط دارای ورود');
+    if (_filters.hasIncentive) chip('hasIncentive', 'طرح تشویقی');
+    if (_filters.hasGrowth) chip('hasGrowth', 'برنامه رشد');
     if (out.isEmpty) return out;
     out.insert(
       0,
@@ -729,11 +768,13 @@ class _DriverList extends StatelessWidget {
         for (final driver in drivers)
           Card(
             child: ListTile(
-              leading: const Icon(Icons.person_search_outlined),
+              leading: _staffDot(driver.activityStatus, size: 12),
               title: Text(driver.driverRef),
               subtitle: Text(
-                '${driver.city} · ${driver.accountStatus} · '
-                '${driver.activityStatus}',
+                '${driver.city} · '
+                '${_staffAccountFa[driver.accountStatus] ?? driver.accountStatus} · '
+                '${_staffActivityFa[driver.activityStatus] ?? driver.activityStatus}'
+                '${driver.netEarnings30d != null ? ' · درآمد: ${_faToman(driver.netEarnings30d!)}' : ''}',
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => onSelect(driver.driverRef),
@@ -791,7 +832,7 @@ class _StaffFilterSheet extends StatelessWidget {
       List<String> options,
       String? selected,
       ValueChanged<String?> onPick,
-      String Function(String) label,
+      Widget Function(String) label,
     ) =>
         Wrap(
           spacing: 6,
@@ -804,7 +845,7 @@ class _StaffFilterSheet extends StatelessWidget {
             ),
             for (final o in options)
               ChoiceChip(
-                label: Text(label(o)),
+                label: label(o),
                 selected: selected == o,
                 onSelected: (on) => onPick(on ? o : null),
               ),
@@ -831,21 +872,45 @@ class _StaffFilterSheet extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               children: [
                 section('شهر', chips(
-                    cities, draft.city, (v) => onChanged(draft.copyWith(city: v)), (v) => v)),
+                    cities, draft.city, (v) => onChanged(draft.copyWith(city: v)), (v) => Text(v))),
                 section('وضعیت حساب', chips(accountStatuses, draft.accountStatus,
-                    (v) => onChanged(draft.copyWith(accountStatus: v)), (v) => _staffAccountFa[v] ?? v)),
+                    (v) => onChanged(draft.copyWith(accountStatus: v)),
+                    (v) => _dotLabel(_staffDot(v), _staffAccountFa[v] ?? v))),
                 section('وضعیت فعالیت', chips(activityStatuses, draft.activityStatus,
-                    (v) => onChanged(draft.copyWith(activityStatus: v)), (v) => _staffActivityFa[v] ?? v)),
+                    (v) => onChanged(draft.copyWith(activityStatus: v)),
+                    (v) => _dotLabel(_staffDot(v), _staffActivityFa[v] ?? v))),
                 section('منبع داده', chips(sources, draft.source,
-                    (v) => onChanged(draft.copyWith(source: v)), (v) => _staffSourceFa[v] ?? v)),
-                section('فیلترهای پیشرفته', SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('فقط راننده‌های دارای ورود'),
-                  subtitle: const Text('راننده‌هایی که حساب کاربری فعال‌شده دارند'),
-                  value: draft.onlyWithLogin,
-                  onChanged: (on) =>
-                      onChanged(draft.copyWith(onlyWithLogin: on)),
-                )),
+                    (v) => onChanged(draft.copyWith(source: v)), (v) => Text(_staffSourceFa[v] ?? v))),
+                section(
+                  'فیلترهای پیشرفته',
+                  Column(
+                    children: [
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('فقط راننده‌های دارای ورود'),
+                        subtitle:
+                            const Text('راننده‌هایی که حساب کاربری فعال‌شده دارند'),
+                        value: draft.onlyWithLogin,
+                        onChanged: (on) =>
+                            onChanged(draft.copyWith(onlyWithLogin: on)),
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('دارای طرح تشویقی'),
+                        value: draft.hasIncentive,
+                        onChanged: (on) =>
+                            onChanged(draft.copyWith(hasIncentive: on)),
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('دارای برنامه رشد'),
+                        value: draft.hasGrowth,
+                        onChanged: (on) =>
+                            onChanged(draft.copyWith(hasGrowth: on)),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),

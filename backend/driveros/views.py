@@ -34,9 +34,12 @@ from driveros.models import (
     OfferStatus,
     RecommendationFeedback,
     RecommendationStatus,
+    RecommendationType,
     Trip,
     TripState,
 )
+from django.db.models.fields.json import KeyTextTransform
+from fleetdata.models import DriverSnapshot
 from driveros.permissions import IsDriverOrStaff, IsStaffRole
 from driveros.serializers import (
     ActivitySummarySerializer,
@@ -131,9 +134,30 @@ class StaffDriversView(APIView):
     permission_classes = [IsAuthenticated, IsStaffRole]
 
     def get(self, request, *args, **kwargs):
-        drivers = Driver.objects.order_by('driver_ref')
-        results = [
-            {
+        drivers = list(Driver.objects.order_by('driver_ref'))
+        # Flag lookups in bulk — one query each instead of per-driver.
+        offer_driver_ids = set(
+            DriverOffer.objects.values_list('driver_id', flat=True)
+        )
+        growth_driver_ids = set(
+            AIRecommendation.objects.filter(
+                recommendation_type=RecommendationType.GROWTH_PLAN,
+            )
+            .exclude(status=RecommendationStatus.EXPIRED)
+            .values_list('driver_id', flat=True)
+        )
+        # Driver net earnings (30d) live on the imported dataset snapshot;
+        # extract the value in SQL rather than loading every document.
+        snapshot_nets = dict(
+            DriverSnapshot.objects.annotate(
+                net=KeyTextTransform('net', 'data'),
+            ).values_list('driver_id', 'net')
+        )
+        results = []
+        for driver in drivers:
+            dataset_id = (driver.source_ids or {}).get('management_dataset')
+            net = snapshot_nets.get(dataset_id) if dataset_id is not None else None
+            results.append({
                 'driver_ref': driver.driver_ref,
                 'city': driver.city,
                 'account_status': driver.account_status,
@@ -142,14 +166,13 @@ class StaffDriversView(APIView):
                 # inspected with a linked login, and where the row came
                 # from (the imported management dataset or demo seed).
                 'has_login': driver.user_id is not None,
-                'source': (
-                    'dataset'
-                    if 'management_dataset' in (driver.source_ids or {})
-                    else 'demo'
-                ),
-            }
-            for driver in drivers
-        ]
+                'source': 'dataset' if dataset_id is not None else 'demo',
+                # "Has an incentive plan" / "has a growth plan" flags,
+                # plus the driver's net earnings (30d, Toman).
+                'has_incentive': driver.pk in offer_driver_ids,
+                'has_growth': driver.pk in growth_driver_ids,
+                'net_earnings_30d': int(net) if net is not None else None,
+            })
         return Response({'count': len(results), 'results': results})
 
 

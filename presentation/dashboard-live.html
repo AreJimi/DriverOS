@@ -207,6 +207,17 @@ select{background:var(--card2);border:1px solid var(--line);border-radius:10px;p
 .push .pt{font-size:14px;font-weight:700;line-height:1.35;margin-bottom:4px}
 .push p{font-size:12px;color:var(--ink2);margin:4px 0 10px}
 .push .cta{background:var(--g);color:#fff;border-radius:9px;padding:9px;text-align:center;font-weight:700;font-size:13px}
+.opl{font-size:11px;font-weight:700;color:var(--ink);background:var(--card2);border-radius:7px;padding:4px 8px;display:inline-block;margin:4px 0 8px}
+.mlsteps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:0 0 14px}
+.mlstep{display:flex;gap:9px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.mlstep b{width:26px;height:26px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--card2);color:var(--ink2);font-size:12px}
+.mlstep.ok{border-color:color-mix(in srgb,var(--g) 45%,var(--line))}
+.mlstep.ok b{background:var(--g);color:#fff}
+.mlstep span{display:block;font-weight:600;font-size:13px}
+.mlstep small{display:block;font-size:10.5px;color:var(--ink2);line-height:1.35}
+@media(max-width:900px){.mlsteps{grid-template-columns:repeat(2,1fr)}}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);border-left:3px solid var(--g);border-radius:10px;padding:10px 16px;font-size:13px;box-shadow:0 8px 30px rgba(0,0,0,.35);z-index:99;max-width:520px}
+.toast.err{border-left-color:var(--r)}
 </style>
 </style>
 </head>
@@ -242,6 +253,8 @@ select{background:var(--card2);border:1px solid var(--line);border-radius:10px;p
 //const API_BASE=window.DRIVEROS_API_BASE||((location.protocol==='http:'||location.protocol==='https:')?location.origin:'http://localhost:8000');
 const API_BASE="http://localhost:8000";
 const API_URL=API_BASE.replace(/\/$/,'')+'/api/fleet/snapshots/?limit=2000&full=1';
+const UI_BUILD='ML7 · 2026-12-04 · approved offers, agent phone preview, campaign push';
+console.log('%c DriverOS UI build: '+UI_BUILD,'background:#21c55d;color:#0b0f14;padding:2px 6px;border-radius:4px');
 </script>
 <script>
 {
@@ -301,13 +314,23 @@ function evalOffer(d,f){
 // decisions: shared db when available, this browser otherwise (same collection and shape as v2)
 let decisions={},db=null,me=null,mode='local',picked={};
 try{decisions=JSON.parse(localStorage.getItem('dos-dec2')||'{}')}catch(e){}
-const saveLocal=()=>{try{localStorage.setItem('dos-dec2',JSON.stringify(decisions))}catch(e){}};
+try{picked=JSON.parse(localStorage.getItem('dos-picked')||'{}')}catch(e){}
+const saveLocal=()=>{try{localStorage.setItem('dos-dec2',JSON.stringify(decisions));localStorage.setItem('dos-picked',JSON.stringify(picked))}catch(e){}};
 const curOffer=d=>{const dec=decisions[d.id];const id=dec?dec.offerId:picked[d.id]||d.best.f.id;return d.offers.find(x=>x.f.id===id)||d.best};
 async function decide(id,status){
-  const d=byId[id];if(!d||decisions[d.id])return;const o=curOffer(d);
-  if(status==='approved'&&!o.ok)return;
+  const d=byId[id];
+  if(!d){flash('Driver '+id+' not found',true);return}
+  if(decisions[d.id]){flash('Driver '+id+' already decided — undo first');return}
+  let o=curOffer(d);
+  if(status==='approved'&&!o.ok){
+    // never a silent dead end: switch to the safest offer and say so
+    const safe=d.offers.find(x=>x.ok);
+    if(safe){picked[d.id]=safe.f.id;o=curOffer(d);flash('Selected offer failed the business guard — approved the safest offer “'+safe.f.name+'” ('+T(safe.cost)+' T) instead')}
+    else{flash('No offer passes the guard for this driver — recommend a support call instead',true);return}
+  }
   const rec={driver:d.id,offer:o.f.name,offerId:o.f.id,cost:o.cost,value:o.value,guard:o.ok,status,at:Date.now(),by:me||'local'};
   decisions[d.id]=rec;saveLocal();
+  if(status==='approved')flash('Approved “'+o.f.name+'” for driver '+d.id+' — '+T(o.cost)+' T, '+(o.value/Math.max(o.cost,1)).toFixed(1)+'× expected return');
   if(view==='queue'&&!location.hash.startsWith('#driver-')){const nx=nextOpen(d.id);if(nx)sel=String(nx.id)}
   render();
   if(db){try{await db.collection('decisions').doc(String(d.id)).set(rec)}catch(e){}}
@@ -320,6 +343,10 @@ const count=(arr,f)=>{const m={};arr.forEach(x=>{const k=f(x);if(k!=null)m[k]=(m
 const hbars=(items,col,hl)=>{const mx=Math.max(...items.map(x=>x[1]),1);return `<div class="hb">${items.map(([k,n])=>`<div><div class="rw"><span>${lab(k)}</span><b>${S(n)}</b></div><div class="track"><i style="width:${n/mx*100}%;background:${hl&&hl.includes(k)?'var(--r)':col||'var(--g)'}"></i></div></div>`).join('')}</div>`};
 
 let view='command',sel=null,fil='Open',qSort='urgency',flt={seg:'All',inact:'All',need:'All',city:'All',risk:'All'},dShow=60;
+function flash(msg,err){
+  const t=document.createElement('div');t.className='toast'+(err?' err':'');t.textContent=msg;
+  document.body.appendChild(t);setTimeout(()=>t.remove(),3800);
+}
 
 /* ---------------- COMMAND ---------------- */
 function command(){
@@ -527,16 +554,40 @@ function waterfall(d){
    return `<div class="rw"><span>${l}</span><div class="tr"><i style="left:${lo/mx*100}%;width:${Math.max(.6,w/mx*100)}%;background:${c}"></i></div><b>${v<0?'−':''}${fmt(Math.abs(v))}</b></div>`}).join('')}</div>`;
 }
 function phone(d,o){
+  const dec=decisions[d.id];
   const a=mlAssign(d.id);
   const mode=(a&&(PHONE_MODE||'ml'))==='ml'?'ml':'old';
+  const agentPick=!dec&&!a&&ML.dec&&ML.dec.ok&&String(ML.dec.driver_id)===String(d.id)?ML.dec:null;
+  const queuePick=!dec&&!a&&!agentPick&&picked[d.id]&&picked[d.id]!==d.best.f.id;
+  const opl=`<div class="opl">${esc(o.f.name)} · ${T(o.cost)} Toman incentive</div>`;
+  if(dec&&dec.status==='approved'){
+    const roi=(dec.value/Math.max(dec.cost,1)).toFixed(1);
+    return `<div class="phone"><div class="scr"><div class="nt"><span>Snapp Driver</span><span>now</span></div>
+     <span class="pill">For you · ${esc(d.city)}</span>
+     <div class="push"><div class="ph2"><b>Snapp Driver</b><span class="cap">approved in ops · ready to send</span></div>
+      <div class="pt">${esc(o.f.card(d))}</div>${opl}<p>${d.need?`Because you told us about ${lab(d.need).toLowerCase()}.`:'Picked for a month like yours.'}${d.time?` Best in the ${esc(d.time)}.`:''}</p>
+      <div class="cta">Activate offer</div></div>
+     <p class="cap" style="margin-top:10px"><span class="badge ok">approved</span> ${T(dec.cost)} T incentive · expected return ${roi}× · decided by ${esc(dec.by||'ops')}</p>
+     <p class="cap" style="font-size:11px">Demo mock — the real send would go through the Driver app's campaign service.</p></div></div>`;
+  }
+  if(dec&&dec.status==='declined'){
+    return `<div class="phone"><div class="scr"><div class="nt"><span>Snapp Driver</span><span>—</span></div>
+     <span class="pill">No campaign · ${esc(d.city)}</span>
+     <div class="tt">No new offers right now</div><p>You'll see regular trip requests as usual. Nothing changes for you.</p>
+     <p class="cap" style="margin-top:10px"><span class="badge no">declined in ops</span> the team chose not to send an incentive for now</p></div></div>`;
+  }
   if(a&&mode==='ml'){
+    const override=!!(picked[d.id]&&picked[d.id]!==a.offer_id);
     const why=d.need?`Because you told us about ${lab(d.need).toLowerCase()}.`:'Picked for a month like yours.';
-    const by=a.picked_by&&a.picked_by!=='rule'?`Picked by ${esc(a.picked_by.replace('llm:',''))}`:'Picked by the ML engine';
+    const by=override?'Manually overridden in the queue'
+      :a.picked_by&&a.picked_by!=='rule'?`Picked by ${esc(a.picked_by.replace('llm:',''))}`
+      :'Picked by the ML engine';
     return `<div class="phone"><div class="scr"><div class="nt"><span>Snapp Driver</span><span>now</span></div>
      <span class="pill">For you · ${esc(d.city)}</span>
      <div class="push"><div class="ph2"><b>Snapp Driver</b><span class="cap">just now · campaign #${ML.applied.simId}</span></div>
-      <div class="pt">${esc(o.f.card(d))}</div><p>${why}${d.time?` Best in the ${esc(d.time)}.`:''}</p>
+      <div class="pt">${esc(o.f.card(d))}</div>${opl}<p>${why}${d.time?` Best in the ${esc(d.time)}.`:''}</p>
       <div class="cta">Activate offer</div></div>
+     ${override?'<span class="badge sim" style="margin-top:8px">overridden by ops</span>':''}
      <p class="cap" style="margin-top:10px">${by} · model churn ${(a.p*100).toFixed(0)}% · expected value ${T(a.value)} T for ${T(a.cost)} T of incentive</p>
      <p class="cap" style="font-size:11px">Ops view (demo mock — nothing was actually sent)</p></div></div>`;
   }
@@ -547,8 +598,23 @@ function phone(d,o){
      <div class="pg"><i></i></div><p style="font-size:11px">0 of ${d.t1} trips · ends in 7 days</p><div class="cta">Activate offer</div>
      <p class="cap" style="margin-top:10px">Paid ${fmt(d.cost)} T ${d.overpaid?'— more than this driver earns Snapp in a month':''}</p></div></div>`;
   }
+  if(agentPick){
+    return `<div class="phone"><div class="scr"><div class="nt"><span>Snapp Driver</span><span>draft</span></div>
+     <span class="pill">For you · ${esc(d.city)}</span>
+     <div class="push"><div class="ph2"><b>Snapp Driver</b><span class="cap">AI agent pick · ${esc(agentPick.llm.label)}</span></div>
+      <div class="pt">${esc(o.f.card(d))}</div>${opl}<p>${d.need?`Because you told us about ${lab(d.need).toLowerCase()}.`:'Picked for a month like yours.'}</p>
+      <div class="cta">Activate offer</div></div>
+     <p class="cap" style="margin-top:10px">${esc(String(agentPick.reasoning||'').slice(0,180))}</p>
+     <p class="cap" style="font-size:11px">Draft only — press Apply in the ML Engine to send campaign offers like this.</p></div></div>`;
+  }
+  if(queuePick){
+    return `<div class="phone"><div class="scr"><div class="nt"><span>Snapp Driver</span><span>draft</span></div><span class="pill">For you · ${esc(d.city)}</span>
+   <div class="tt">${esc(o.f.card(d))}</div>${opl}<p>${d.need?`Because you told us about ${lab(d.need).toLowerCase()}.`:'Picked for a month like yours.'}${d.time?` Best in the ${esc(d.time)}.`:''}</p>
+   <div class="pg"><i></i></div><p style="font-size:11px">0 of ${d.tgt} trips · ends in 7 days</p><div class="cta">Activate offer</div>
+   <p class="cap" style="margin-top:10px">Chosen in the ops queue — different from this driver's default best offer. Not sent yet.</p></div></div>`;
+  }
   return `<div class="phone"><div class="scr"><div class="nt"><span>Snapp Driver</span><span>9:41</span></div><span class="pill">For you · ${esc(d.city)}</span>
-   <div class="tt">${esc(o.f.card(d))}</div><p>${d.need?`Because you told us about ${lab(d.need).toLowerCase()}.`:'Picked for a month like yours.'}${d.time?` Best in the ${esc(d.time)}.`:''}</p>
+   <div class="tt">${esc(o.f.card(d))}</div>${opl}<p>${d.need?`Because you told us about ${lab(d.need).toLowerCase()}.`:'Picked for a month like yours.'}${d.time?` Best in the ${esc(d.time)}.`:''}</p>
    <div class="pg"><i></i></div><p style="font-size:11px">0 of ${d.tgt} trips · ends in 7 days</p><div class="cta">Activate offer</div></div></div>`;
 }
 
@@ -588,12 +654,14 @@ async function mlGet(p){const r=await fetch(ML_API(p),{headers:{'Accept':'applic
 async function mlPost(p,body){const r=await fetch(ML_API(p),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||('HTTP '+r.status));return d}
 let ML={status:null,models:null,sims:[],lastSim:null,dec:null,busy:false,err:'',
   policy:{target:'medium_and_high',p_threshold:0.35,budget_cap:0,llm:'local-rules'},
-  applied:null,snapshot:null,mlm:{},agentDriver:''};
+  agentId:'snapp-glm',agentDriver:'',
+  applied:null,snapshot:null,mlm:{}};
 let PHONE_MODE=null; // null = auto, 'old' | 'ml' once a campaign is applied
 const mlAssign=id=>(ML.applied&&ML.applied.status==='applied'&&ML.applied.assignMap)?ML.applied.assignMap[id]:null;
 try{Object.assign(ML.policy,JSON.parse(localStorage.getItem('dos-ml-policy')||'{}'))}catch(e){}
+try{ML.agentId=JSON.parse(localStorage.getItem('dos-ml-agent')||'null')||ML.agentId}catch(e){}
 try{ML.applied=JSON.parse(localStorage.getItem('dos-ml-applied')||'null')}catch(e){}
-const mlSave=()=>{try{localStorage.setItem('dos-ml-policy',JSON.stringify(ML.policy));localStorage.setItem('dos-ml-applied',JSON.stringify(ML.applied))}catch(e){}};
+const mlSave=()=>{try{localStorage.setItem('dos-ml-policy',JSON.stringify(ML.policy));localStorage.setItem('dos-ml-agent',JSON.stringify(ML.agentId));localStorage.setItem('dos-ml-applied',JSON.stringify(ML.applied))}catch(e){}};
 function mlBuildMlm(scores){ML.mlm={};(scores||[]).forEach(s=>{ML.mlm[s.driver_id]=s})}
 async function mlRefresh(){try{const[s,models,sims,scores]=await Promise.all([mlGet('/status/'),mlGet('/models/'),mlGet('/simulations/'),mlGet('/scores/')]);
   ML.status=s;ML.models=models;ML.sims=sims.simulations||[];ML.lastSim=ML.sims[0]||null;ML.agents=s.agents||[];mlBuildMlm(scores.scores||[]);
@@ -656,7 +724,7 @@ function mlSimCard(){
     <div><label>&nbsp;</label><button class="btn ap" onclick="dos.mlSim()" ${ML.busy?'disabled':''}>${ML.busy?'Simulating…':'▶ Simulate campaign'}</button></div>
    </div>
    ${P.llm!=='local-rules'?`<p class="cap" style="margin-top:8px">LLM pickers: the offline rule engine prices every driver instantly; a remote LLM answers for the 6 riskiest drivers and falls back to the rule engine (labelled simulated) when no key is set or the gateway throttles.</p>`:''}
-   ${!m?'<p class="cap" style="margin-top:8px">Train a model first — the simulator scores drivers with it.</p>':''}
+   ${!m?`<div class="verdict t-r" style="margin-top:10px">Step 1 first: press <b>▶ Train churn model</b> above — the simulator scores drivers with the trained model.</div>`:(!ML.sims.length?`<div class="verdict t-g" style="margin-top:10px">Model ready. Next: press <b>▶ Simulate campaign</b> — nothing is applied until you say so.</div>`:'')}
    ${ML.err?`<div class="verdict t-r">✕ ${esc(ML.err)}</div>`:''}
    ${mlSimResults()}${mlSimHistory()}
    ${ML.applied?(ML.applied.status==='applied'?`<div class="verdict t-g">✓ Campaign #${ML.applied.simId} applied: offers preselected in the action queue.</div>
@@ -698,21 +766,27 @@ function mlSimHistory(){
 /* --- agent card --- */
 function mlAgentCard(){
   const agents=(ML.agents.length?ML.agents:[{id:'local-rules',label:'Rule engine (offline)',available:true}]);
+  const cur=agents.some(a=>a.id===ML.agentId)?ML.agentId:'local-rules';
   const risky=D.filter(d=>d.st==='Active'&&ML.mlm[d.id]).sort((a,b)=>ML.mlm[b.id].p-ML.mlm[a.id].p).slice(0,25);
   if(!ML.agentDriver&&risky[0])ML.agentDriver=String(risky[0].id);
+  const driverOk=risky.some(d=>String(d.id)===ML.agentDriver);
+  if(!driverOk&&risky[0])ML.agentDriver=String(risky[0].id);
   const dec=ML.dec,log=(ML.status&&ML.status.agent_decisions)||[];
-  return `<div class="card"><div class="ch"><h2>LLM offer driver</h2><p>pick an agent, give it one driver's brief, watch it choose an offer — every answer must pass the same guard</p></div>
+  return `<div class="card"><div class="ch"><h2>LLM offer driver</h2><p>an AI agent reads one driver's brief and picks the offer — every answer is re-checked by the business guard, and its token cost is reported</p></div>
    <div class="mrow">
-    <div><label>Agent (LLM)</label><select class="mrinp" id="ml-agent" onchange="dos.mlAgentChange()">${agents.map(a=>`<option value="${a.id}">${esc(a.label)}${a.available?'':' · no key → falls back'}</option>`).join('')}</select></div>
-    <div><label>Driver (riskiest first)</label><select class="mrinp" id="ml-driver">${risky.map(d=>`<option value="${d.id}" ${String(d.id)===ML.agentDriver?'selected':''}>${d.id} · ${esc(d.city)} · p=${(ML.mlm[d.id].p*100).toFixed(0)}%</option>`).join('')}</select></div>
+    <div><label>Agent (LLM)</label><select class="mrinp" id="ml-agent" onchange="dos.mlAgentChange()">${agents.map(a=>`<option value="${a.id}" ${a.id===cur?'selected':''}>${esc(a.label)} — ${a.id==='local-rules'?'rules, instant':a.available?'live':'no key'}</option>`).join('')}</select></div>
+    <div><label>Driver (riskiest first)</label><select class="mrinp" id="ml-driver" onchange="dos.mlDriverChange()">${risky.map(d=>`<option value="${d.id}" ${String(d.id)===ML.agentDriver?'selected':''}>${d.id} · ${esc(d.city)} · ${esc(lab(d.seg))} · p=${(ML.mlm[d.id].p*100).toFixed(0)}%</option>`).join('')}</select></div>
     <div><label>&nbsp;</label><button class="btn ap" onclick="dos.mlAsk()" ${ML.busy?'disabled':''}>${ML.busy?'Thinking…':'🤖 Ask the agent'}</button></div>
    </div>
+   ${cur==='local-rules'?'<p class="cap" style="margin-top:8px">The rule engine is deterministic and instant — good as the baseline. Pick <b>Snapp AI · GLM 5.3 Flash</b> to watch a real LLM reason over the same brief.</p>':''}
    ${dec?`<div class="verdict ${dec.ok?(dec.offer&&dec.offer.guard_ok?'t-g':'t-r'):'t-r'}" style="margin-top:12px">
-     ${dec.ok?`${dec.simulated?'<span class="badge sim">simulated · no API key</span> ':''}<b>${esc(dec.llm.label)}</b>${dec.model?` <span class="cap">(${esc(dec.model)})</span>`:''} picked <b>${esc(dec.offer.name)}</b> — ${T(dec.offer.cost)} T, ${(dec.offer.lift*100).toFixed(0)}% lift, guard ${dec.guard.ok?'pass':'veto'}`
+     ${dec.ok?`${dec.simulated?'<span class="badge sim">simulated · fell back to rules</span> ':''}<b>${esc(dec.llm.label)}</b>${dec.model?` <span class="cap">(${esc(dec.model)})</span>`:''} picked <b>${esc(dec.offer.name)}</b> — ${T(dec.offer.cost)} T, ${(dec.offer.lift*100).toFixed(0)}% lift, guard ${dec.guard.ok?'pass':'veto'}`
       :`${esc(dec.llm.label)}: ${esc(dec.reasoning)}`}</div>
-   ${dec.ok?`<p class="cap" style="margin:8px 0 0">${esc(dec.reasoning)}</p>
+   ${dec.ok?`${dec.brief?`<p class="cap" style="margin:8px 0 0">Brief: ${esc(lab(dec.brief.segment||''))} · ${esc(dec.brief.city||'')} · model p=${(dec.brief.churn_probability*100).toFixed(0)}% · prefers ${esc(lab(dec.brief.preferred_incentive||''))} · ${dec.candidates_considered} guard-checked offers considered</p>`:''}
+   <p class="cap" style="margin:8px 0 0">Why: ${esc(dec.reasoning)}</p>
    ${dec.usage&&dec.usage.total?`<p class="cap" style="margin:6px 0 0">💡 <b class="mono">${fmt(dec.usage.total)}</b> tokens (${fmt(dec.usage.prompt||0)} prompt + ${fmt(dec.usage.completion||0)} completion)${dec.usage.cost_usd!=null?` · $${dec.usage.cost_usd.toFixed(5)}`:''}${dec.usage.latency_ms?` · ${(dec.usage.latency_ms/1000).toFixed(1)} s`:''}</p>`:''}
-   <div style="margin-top:10px"><button class="btn ap" onclick="dos.mlUse(${dec.driver_id},'${dec.offer.id}')">Use this offer in the queue for driver ${dec.driver_id} →</button></div>`:''}`:'<p class="cap" style="margin-top:10px">The agent sees a privacy-safe brief (city, segment, rides, pains, tickets — no name or phone) and a guard-checked offer list; its pick is re-validated before anything is recorded.</p>'}
+   ${dec.ok&&byId[dec.driver_id]?`<div style="display:flex;justify-content:center;margin:14px 0 4px">${phone(byId[dec.driver_id],byId[dec.driver_id].offers.find(x=>x.f.id===dec.offer.id)||byId[dec.driver_id].best)}</div><p class="cap" style="text-align:center">the mobile mock with this exact offer — the same screen appears on the driver's profile</p>`:''}
+   <div style="margin-top:10px"><button class="btn ap" onclick="dos.mlUse(${dec.driver_id},'${dec.offer.id}')">Use this offer in the queue for driver ${dec.driver_id} →</button></div>`:''}`:'<p class="cap" style="margin-top:10px">Press the button: the agent sees a privacy-safe brief (city, segment, rides, pains, tickets — no name or phone) and a guard-checked offer list; its pick is re-validated before anything is recorded.</p>'}
    ${log.length?`<h3 style="margin:14px 0 8px">Recent agent decisions</h3><ul class="log">${log.slice(0,6).map(x=>`<li><a class="idl" href="#driver-${x.driver_id}">${x.driver_id}</a> <span class="tag t-g">${esc(x.llm)}</span> <span>${esc(x.offer)}</span> <span class="mono cap">${T(x.cost)} T${x.simulated?' · simulated':''}${x.total_tokens?` · ${fmt(x.total_tokens)} tok`:''}</span></li>`).join('')}</ul>`:''}
   </div>`;
 }
@@ -725,12 +799,29 @@ function mlVersions(){
    <tbody>${vs.slice(0,8).map(v=>`<tr><td><b>v${v.version}</b></td><td class="cap">${v.trained_at?new Date(v.trained_at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'—'}</td><td class="n">${v.metrics.auc??'—'}</td><td class="n">${v.metrics.f1??'—'}</td><td class="n">${fmt(v.scored_drivers)}</td><td>${v.status==='active'?'<span class="badge ok">active</span>':'<span class="badge sim">archived</span>'}</td>
    <td>${v.status!=='active'?`<a class="idl" onclick="dos.mlRBM(${v.id})">rollback to v${v.version}</a>`:''}</td></tr>`).join('')}</tbody></table></div>`;
 }
+/* --- how-it-works strip (state-aware) --- */
+function mlSteps(){
+  const m=!!(ML.models&&ML.models.active),scored=m&&Object.keys(ML.mlm).length>0;
+  const sim=!!ML.lastSim,applied=!!(ML.applied&&ML.applied.status==='applied');
+  const asked=!!ML.dec;
+  const steps=[
+    ['Train',m,'press "Train churn model" — stages stream live'],
+    ['Score',scored,'every driver gets p(churn) + top factors'],
+    ['Simulate',sim,'what-if the budget, before any Toman is spent'],
+    ['Apply / Rollback',!!ML.applied,'apply pushes offers into the queue; rollback undoes'],
+    ['LLM driver',asked,'an AI agent picks one offer, guard-checked'],
+  ];
+  const pill=s=>{const [label,done,hint]=s;const n=steps.indexOf(s)+1;
+    return `<div class="mlstep ${done?'ok':''}" title="${esc(hint)}"><b>${done?'✓':n}</b><div><span>${label}</span><small>${esc(hint)}</small></div></div>`};
+  return `<div class="mlsteps">${steps.map(pill).join('')}</div>`;
+}
 /* --- the view --- */
 function ml(){
-  return `<div class="hero"><h1>ML engine</h1><p>One pipeline, live: it trains a churn model on this exact dataset, scores every driver, simulates the incentive campaign before a Toman is spent, and hands offer-picking to a selectable LLM. Apply pushes the plan into the action queue; rollback undoes it.</p></div>
+  return `<div class="hero"><h1>ML engine</h1><p>One pipeline, live: it trains a churn model on this exact dataset, scores every driver, simulates the incentive campaign before a Toman is spent, and hands offer-picking to a selectable LLM. Apply pushes the plan into the action queue; rollback undoes it. Follow the five steps below — each card shows what to press next.</p></div>
+  ${mlSteps()}
   <div class="g2">
    <div>${mlPipeline()}</div>
-   <div class="card"><div class="ch"><h2>What the model learned</h2><p>${ML.models&&ML.models.active?`churn_logistic v${ML.models.active.version} · trained ${ML.models.active.trained_at?new Date(ML.models.active.trained_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'—'}`:'no active model yet'}</p></div>
+   <div class="card"><div class="ch"><h2>What the model learned</h2><p>${ML.models&&ML.models.active?`churn_logistic v${ML.models.active.version} · trained ${ML.models.active.trained_at?new Date(ML.models.active.trained_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'—'} · step 1 done`:'no active model yet — step 1: press Train'}</p></div>
     ${mlRoc()||'<p class="cap">Train the model to see the ROC curve.</p>'}${mlWeights()}</div>
   </div>
   ${mlSimCard()}
@@ -743,20 +834,25 @@ function ml(){
 const VIEWS={command,queue,drivers,offers,ml};
 function render(){
   if(!D.length)return;
-  ROS.splice(0).forEach(r=>r.disconnect());
-  const h=decodeURIComponent(location.hash.slice(1))||'command';
-  const drv=h.startsWith('driver-')?h.slice(7):null;
-  if(!drv&&VIEWS[h])view=h;
-  const qs=$('#qs'),st=qs?qs.scrollTop:0,ws=scrollY;
-  $('#view').innerHTML=VIEWS[view]()+`<p class="note">Source: DriverOS_Full_Dataset.xlsx, served live from the DriverOS backend (GET ${API_URL}), 1,000 drivers across 9 sheets (drivers, pain points, churn reasons, tickets, incentive feedback, reactivations, case studies, 8-week journeys, data quality). Weekly journeys have no driver ID and are matched by row order. Money in Toman, last 30 days unless stated. Offer costs and retention lift are planning assumptions. The Snapp 3M view multiplies the sample by 3,000.</p>`;
-  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));
-  const open=QUEUE.filter(d=>!decisions[d.id]).length;$('#qn').textContent=open||'';
-  $('#sync').textContent=mode==='shared'?'Live · decisions shared':'Live · 1,000 drivers';
-  if(view==='command'){figLine();figScat()}
-  if(view==='queue'){const q=$('#qs');if(q){q.scrollTop=st;const on=q.querySelector('.qr.on');if(on&&(on.offsetTop<q.scrollTop||on.offsetTop>q.scrollTop+q.clientHeight-60))q.scrollTop=on.offsetTop-q.clientHeight/2}}
-  if(drv||rerender)scrollTo(0,ws);
-  rerender=false;
-  $('#drawer').innerHTML=drv?`<div class="drawer" onclick="if(event.target===this)dos.close()"><div class="dw">${profile(drv,'drawer')}</div></div>`:'';
+  try{
+    ROS.splice(0).forEach(r=>r.disconnect());
+    const h=decodeURIComponent(location.hash.slice(1))||'command';
+    const drv=h.startsWith('driver-')?h.slice(7):null;
+    if(!drv&&VIEWS[h])view=h;
+    const qs=$('#qs'),st=qs?qs.scrollTop:0,ws=scrollY;
+    $('#view').innerHTML=VIEWS[view]()+`<p class="note">Source: DriverOS_Full_Dataset.xlsx, served live from the DriverOS backend (GET ${API_URL}), 1,000 drivers across 9 sheets (drivers, pain points, churn reasons, tickets, incentive feedback, reactivations, case studies, 8-week journeys, data quality). Weekly journeys have no driver ID and are matched by row order. Money in Toman, last 30 days unless stated. Offer costs and retention lift are planning assumptions. The Snapp 3M view multiplies the sample by 3,000. UI build ${UI_BUILD.split(' · ')[0]} — if the app preview never shows an offer status, hard-refresh (Cmd+Shift+R) to load the latest UI.</p>`;
+    document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));
+    const open=QUEUE.filter(d=>!decisions[d.id]).length;$('#qn').textContent=open||'';
+    $('#sync').textContent=mode==='shared'?'Live · decisions shared':'Live · 1,000 drivers';
+    if(view==='command'){figLine();figScat()}
+    if(view==='queue'){const q=$('#qs');if(q){q.scrollTop=st;const on=q.querySelector('.qr.on');if(on&&(on.offsetTop<q.scrollTop||on.offsetTop>q.scrollTop+q.clientHeight-60))q.scrollTop=on.offsetTop-q.clientHeight/2}}
+    if(drv||rerender)scrollTo(0,ws);
+    rerender=false;
+    $('#drawer').innerHTML=drv?`<div class="drawer" onclick="if(event.target===this)dos.close()"><div class="dw">${profile(drv,'drawer')}</div></div>`:'';
+  }catch(e){
+    console.error('render failed:',e);
+    flash('Something failed while drawing this view: '+(e&&e.message?e.message:e)+' — check the console.',true);
+  }
 }
 let rerender=false;
 const rr=()=>{rerender=true;render()};
@@ -773,9 +869,11 @@ window.dos={decide,undo,
     try{await mlPost(`/simulations/${id}/rollback/`)}catch(e){ML.err=e.message}
     ML.applied={simId:id,status:'rolled_back',assignMap:(ML.applied&&ML.applied.assignMap)||{}};mlSave();PHONE_MODE=null;$('#sync').textContent='Campaign rolled back';await mlRefresh()},
   mlRBM:async id=>{try{await mlPost(`/models/${id}/rollback/`);await mlRefresh()}catch(e){ML.err=e.message;if(view==='ml')render()}},
-  mlAsk:async()=>{const agent=$('#ml-agent'),drv=$('#ml-driver');if(!agent||!drv)return;ML.busy=true;ML.dec=null;ML.agentDriver=drv.value;if(view==='ml')render();
-    try{ML.dec=await mlPost('/agent/select-offer/',{driver_id:+drv.value,llm:agent.value})}catch(e){ML.err=e.message}ML.busy=false;if(view==='ml')render()},
-  mlUse:(id,oid)=>{picked[id]=oid;location.hash='driver-'+id},
+  mlAgentChange:()=>{ML.agentId=$('#ml-agent').value;ML.dec=null;mlSave();rr()},
+  mlDriverChange:()=>{ML.agentDriver=$('#ml-driver').value},
+  mlAsk:async()=>{ML.busy=true;ML.dec=null;const driver=ML.agentDriver||($('#ml-driver')&&$('#ml-driver').value)||'';if(view==='ml')render();
+    try{ML.dec=await mlPost('/agent/select-offer/',{driver_id:+driver,llm:ML.agentId||'local-rules'})}catch(e){ML.err=e.message}ML.busy=false;if(view==='ml')render()},
+  mlUse:(id,oid)=>{picked[id]=oid;saveLocal();PHONE_MODE=null;if(location.hash==='#driver-'+id)rr();else location.hash='driver-'+id},
   phoneMode:m=>{PHONE_MODE=m;const dw=document.querySelector('.dw'),s=dw?dw.scrollTop:0;rr();const d2=document.querySelector('.dw');if(d2)d2.scrollTop=s},
   phoneView:id=>{PHONE_MODE='ml';location.hash='driver-'+id},
   mlFocus:id=>{ML.agentDriver=String(id);location.hash='ml';setTimeout(()=>{const s=$('#ml-driver');if(s)s.value=String(id)},80)},
@@ -783,12 +881,21 @@ window.dos={decide,undo,
   mlAgentChange:()=>{ML.dec=null;rr()},
   fil:f=>{fil=f;rr()},sort:v=>{qSort=v;rr()},
   sel:id=>{sel=String(id);rr()},
-  pick:(id,oid)=>{if(decisions[id])return;picked[id]=oid;const dw=document.querySelector('.dw'),s=dw?dw.scrollTop:0;rr();const d2=document.querySelector('.dw');if(d2)d2.scrollTop=s},
+  pick:(id,oid)=>{if(decisions[id])return;picked[id]=oid;saveLocal();const dw=document.querySelector('.dw'),s=dw?dw.scrollTop:0;rr();const d2=document.querySelector('.dw');if(d2)d2.scrollTop=s},
   flt:(k,v)=>{if(k==='reset')flt={seg:'All',inact:'All',need:'All',city:'All',risk:'All'};else flt[k]=v;dShow=60;rr()},
   cell:(s,i)=>{flt={seg:s,inact:i,need:'All',city:'All',risk:'All'};dShow=60;rr()},
   more:()=>{dShow+=100;rr()},
   close:()=>{location.hash=view}
 };
+/* every handler surfaces its own errors instead of failing silently */
+for(const k of Object.keys(window.dos)){
+  const f=window.dos[k];
+  window.dos[k]=(...a)=>{try{
+    const r=f(...a);
+    if(r&&typeof r.catch==='function')r.catch(e=>{flash((e&&e.message)||String(e),true);console.error(e)});
+    return r;
+  }catch(e){flash((e&&e.message)||String(e),true);console.error(e)}};
+}
 addEventListener('hashchange',()=>{const h=location.hash;if(h==='#ml')mlRefresh();if(h.startsWith('#driver-')||document.querySelector('.drawer')){rerender=true}else scrollTo(0,0);render()});
 addEventListener('keydown',e=>{
   if(e.target.matches('input,select,textarea'))return;

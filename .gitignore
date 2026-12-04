@@ -1,5 +1,6 @@
 .idea/
 .DS_Store
+.env
 **/migrations/0*
 __pycache__/
 *.py[cod]

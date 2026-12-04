@@ -13,6 +13,27 @@ import os
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+def _load_dotenv(path: Path) -> None:
+    """Minimal .env loader (no python-dotenv dependency).
+
+    Sets variables from KEY=VALUE lines unless they are already present
+    in the environment, so real environment variables still win.
+    """
+    if not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+        key, _, value = line.partition('=')
+        key, value = key.strip(), value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
+_load_dotenv(BASE_DIR / '.env')
+
+
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get(
     'DJANGO_SECRET_KEY',
@@ -41,6 +62,8 @@ INSTALLED_APPS = [
     'driveros',
     # Fleet data (management dataset snapshots)
     'fleetdata',
+    # ML engine (churn model, simulations, LLM offer drivers)
+    'mlengine',
 ]
 
 MIDDLEWARE = [

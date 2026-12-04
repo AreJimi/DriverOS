@@ -21,4 +21,5 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/', include('driveros.urls')),
     path('api/fleet/', include('fleetdata.urls')),
+    path('api/ml/', include('mlengine.urls')),
 ]

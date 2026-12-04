@@ -977,44 +977,43 @@ class _AiInsightScreenState extends State<AiInsightScreen> {
             ],
           ),
         ),
-        SizedBox(
-          height: 44,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            reverse: true,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(children: [
-              for (final (key, label) in [
-                ('all', 'همه'),
-                ('ml', 'دارای پیشنهاد ML'),
-                ('llm', 'ایجنت LLM'),
-                ('high', 'ریسک بالا'),
-              ])
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 8),
-                  child: FilterChip(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final (key, label) in [
+                  ('all', 'همه'),
+                  ('ml', 'دارای پیشنهاد ML'),
+                  ('llm', 'ایجنت LLM'),
+                  ('high', 'ریسک بالا'),
+                ])
+                  FilterChip(
                     selected: _filter == key,
                     label: Text(label),
                     onSelected: (_) => setState(() => _filter = key),
                   ),
-                ),
-              _aiDropdown('شهر', _cities, _cityF,
-                  (v) => setState(() => _cityF = v ?? '')),
-              _aiDropdown('پیشنهاد', _offerNames, _offerF,
-                  (v) => setState(() => _offerF = v ?? '')),
-              _aiDropdown('ایجنت', _agents, _agentF,
-                  (v) => setState(() => _agentF = v ?? '')),
-              if (_cityF.isNotEmpty || _offerF.isNotEmpty || _agentF.isNotEmpty)
-                ActionChip(
-                  avatar: const Icon(Icons.close, size: 16),
-                  label: const Text('حذف فیلترها'),
-                  onPressed: () => setState(() {
-                    _cityF = '';
-                    _offerF = '';
-                    _agentF = '';
-                  }),
-                ),
-            ]),
+                _aiDropdown('شهر', _cities, _cityF,
+                    (v) => setState(() => _cityF = v ?? '')),
+                _aiDropdown('پیشنهاد', _offerNames, _offerF,
+                    (v) => setState(() => _offerF = v ?? '')),
+                _aiDropdown('ایجنت', _agents, _agentF,
+                    (v) => setState(() => _agentF = v ?? '')),
+                if (_cityF.isNotEmpty || _offerF.isNotEmpty || _agentF.isNotEmpty)
+                  ActionChip(
+                    avatar: const Icon(Icons.close, size: 16),
+                    label: const Text('حذف فیلترها'),
+                    onPressed: () => setState(() {
+                      _cityF = '';
+                      _offerF = '';
+                      _agentF = '';
+                    }),
+                  ),
+              ],
+            ),
           ),
         ),
         Expanded(
@@ -1117,29 +1116,41 @@ class _AiInsightScreenState extends State<AiInsightScreen> {
 /// Compact dropdown used by the AI tab's database-driven filters.
 Widget _aiDropdown(String label, List<String> options, String value,
     ValueChanged<String?> onChanged) {
+  final selected = value.isNotEmpty ? value : null;
   return Container(
-    margin: const EdgeInsetsDirectional.only(end: 8),
-    padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
     decoration: BoxDecoration(
       border: Border.all(
           color: value.isNotEmpty ? SnappColors.green : Colors.grey.shade400),
       borderRadius: BorderRadius.circular(10),
     ),
-    child: DropdownButtonHideUnderline(
-      child: DropdownButton<String>(
-        value: value,
-        isDense: true,
-        hint: Text(label, style: const TextStyle(fontSize: 12)),
-        items: [
-          const DropdownMenuItem(
-              value: '',
-              child: Text('همه', style: TextStyle(fontSize: 12))),
-          for (final o in options)
+    child: SizedBox(
+      width: 168,
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: selected,
+          isDense: true,
+          isExpanded: true,
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
+          hint: Text(label,
+              style: const TextStyle(fontSize: 12),
+              overflow: TextOverflow.ellipsis),
+          items: [
             DropdownMenuItem(
-              value: o,
-              child: Text(o, style: const TextStyle(fontSize: 12))),
-        ],
-        onChanged: onChanged,
+              value: '',
+              child: Text('همه',
+                  style: const TextStyle(fontSize: 12),
+                  overflow: TextOverflow.ellipsis),
+            ),
+            for (final o in options)
+              DropdownMenuItem(
+                value: o,
+                child: Text(o,
+                    style: const TextStyle(fontSize: 12),
+                    overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: onChanged,
+        ),
       ),
     ),
   );
